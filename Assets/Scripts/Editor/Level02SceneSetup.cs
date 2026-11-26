@@ -54,57 +54,11 @@ namespace EchoMaze.EditorTools
         [MenuItem("Tools/Echo Maze/Build Level02 Corridor")]
         public static void BuildLevel()
         {
+            // Chapter two is a grid level now. The hand-built blockout below is kept as history, but the
+            // actual scene comes from ChapterSceneSetup so it shares the loop, doors, sanctuary and tests
+            // with every other room.
             AssetDatabase.Refresh();
-
-            // A new scene is created through the editor API and saved before it is opened, so the file Unity
-            // writes is the one the clone gets; hand-copied YAML from Sandbox is how a scene ends up with a
-            // serialization version this editor does not understand.
-            if (!System.IO.File.Exists(LevelPath))
-            {
-                EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-                EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), LevelPath);
-            }
-
-            EditorSceneManager.OpenScene(LevelPath, OpenSceneMode.Single);
-
-            // After OpenScene, never before: a scene load unloads assets that have no scene reference, and
-            // a local variable pointing at one of them comes back destroyed.
-            EchoTuningProfile tuning = SceneKit.EnsureTuning();
-            Material arcMaterial = SceneKit.EnsureMaterial();
-
-            SceneKit.RemoveGlobalLights2D();
-            SceneKit.ConfigureCamera();
-            SceneKit.EnsureVolume(SceneKit.EnsureVolumeProfile());
-            EchoRenderer field = SceneKit.EnsureEchoField(arcMaterial);
-
-            GameObject exit = BuildRoom();
-
-            GameObject playerObject = SceneKit.EnsurePlayer(PlayerSpawn);
-            TouchMarks marks = SceneKit.EnsureTouchMarks();
-            EchoDirector director = SceneKit.EnsureDirector(tuning, field);
-            Player player = playerObject.GetComponent<Player>();
-            SceneKit.SetReference(player, "director", director);
-            SceneKit.SetReference(player, "marks", marks);
-            SceneKit.EnsureAimCursor(playerObject);
-
-            SceneKit.EnsureCrawler(CrawlerStart, Patrol, director, player);
-
-            // The interior half-extents, not the wall rectangle: at this camera size the clamp range inverts
-            // and the rig pins itself to the room centre, which is the fixed framing the blockout was built
-            // with. The rig exists anyway so that both chapters run the same camera code.
-            LevelSession session = LevelSceneKit.BuildChrome(director, player, new Vector2(3.5f, 2.5f),
-                                                             6f, "chapter two  ·  the corridor");
-            SceneKit.EnsureLevelExit(exit, session);
-
-            // The two pockets in the wall. Their boxes are the inside of each alcove only (1.2 x 1.2 m, the
-            // 0.5 m body fits with 0.35 m to spare on each side), so standing in the room's doorway of the
-            // alcove is not cover. The first one is the spawn.
-            LevelSceneKit.EnsureHollow("Hollow_South", new Vector2(2f, -3.1f), new Vector2(1.2f, 1.2f), player, session);
-            LevelSceneKit.EnsureHollow("Hollow_North", new Vector2(-2.5f, 3.1f), new Vector2(1.2f, 1.2f), player, session);
-
-            EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
-            EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), LevelPath);
-            Selection.activeGameObject = playerObject;
+            ChapterSceneSetup.BuildOne(ChapterCatalog.At(1));
         }
 
         /// <summary>

@@ -36,6 +36,7 @@ namespace EchoMaze.DebugTools
             public bool pause;
             public bool calibrate;
             public bool chapters;
+            public bool trials;
             public bool toLantern;
             public int guidePage = -1;
             public float completeLeadSeconds = 0.4f;
@@ -105,7 +106,7 @@ namespace EchoMaze.DebugTools
                     yield return new WaitForSecondsRealtime(panelLeadSeconds);
                 }
 
-                // The guide is six cards, and a single capture of the first one proves only that the page
+                // The guide is eight cards, and a single capture of the first one proves only that the page
                 // opens. The page number lets one command photograph any card in the build.
                 if (guidePage >= 0)
                 {
@@ -126,6 +127,17 @@ namespace EchoMaze.DebugTools
                     if (chapterMenu != null)
                     {
                         chapterMenu.OpenChapters();
+                    }
+
+                    yield return new WaitForSecondsRealtime(panelLeadSeconds);
+                }
+
+                if (trials)
+                {
+                    MainMenu trialMenu = FindAnyObjectByType<MainMenu>();
+                    if (trialMenu != null)
+                    {
+                        trialMenu.OpenTrials();
                     }
 
                     yield return new WaitForSecondsRealtime(panelLeadSeconds);
@@ -275,6 +287,7 @@ namespace EchoMaze.DebugTools
             runner.pause = System.Array.IndexOf(args, "-echo-pause") >= 0;
             runner.calibrate = System.Array.IndexOf(args, "-echo-calibrate") >= 0;
             runner.chapters = System.Array.IndexOf(args, "-echo-chapters") >= 0;
+            runner.trials = System.Array.IndexOf(args, "-echo-trials") >= 0;
             runner.toLantern = System.Array.IndexOf(args, "-echo-to-lantern") >= 0;
             string guide = Value("-echo-guide-page");
             if (guide != null)

@@ -40,6 +40,11 @@ namespace EchoMaze.EditorTools
                     paths.Add("Assets/Scenes/" + scene + ".unity");
                 }
 
+                foreach (string scene in TrialCatalog.SceneNames)
+                {
+                    paths.Add("Assets/Scenes/" + scene + ".unity");
+                }
+
                 paths.Add("Assets/Scenes/Sandbox.unity");
                 return paths.ToArray();
             }
@@ -73,7 +78,7 @@ namespace EchoMaze.EditorTools
             EchoDirector director = SceneKit.EnsureDirector(tuning, field,
                                                             EchoDirector.SourceMode.Microphone);
             VoiceCalibration calibration = SceneKit.EnsureVoiceCalibration(director);
-            GameFlow flow = SceneKit.EnsureGameFlow(Chapters, MenuScene);
+            GameFlow flow = SceneKit.EnsureGameFlow(Chapters, MenuScene, TrialCatalog.SceneNames);
 
             // The menu is where the theme is first heard: the board opens on it because Boot has no level
             // session in it, and keeps playing through every chapter after that.

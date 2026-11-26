@@ -800,6 +800,10 @@ namespace EchoMaze.EditorTools
             // they want to know what the next press costs: one column, two debts, cooldown and light.
             Text lamps = EnsureLabel(root, "Lamps", "", 22, CyanMild, new Vector2(-860f, 296f),
                                      new Vector2(280f, 40f));
+            Text objective = EnsureLabel(root, "Objective", "", 22, CyanMild, new Vector2(-700f, 250f),
+                                         new Vector2(400f, 40f), TextAnchor.MiddleLeft);
+            Text listen = EnsureLabel(root, "Listen", "", 20, CyanFaint, new Vector2(-700f, -470f),
+                                      new Vector2(420f, 40f), TextAnchor.MiddleLeft);
 
             var view = canvas.GetComponent<HudView>() ?? canvas.gameObject.AddComponent<HudView>();
             SceneKit.SetReference(view, "director", director);
@@ -810,6 +814,8 @@ namespace EchoMaze.EditorTools
             SceneKit.SetReference(view, "promptLabel", prompt);
             SceneKit.SetReference(view, "noticeLabel", notice);
             SceneKit.SetReference(view, "lampsLabel", lamps);
+            SceneKit.SetReference(view, "objectiveLabel", objective);
+            SceneKit.SetReference(view, "listenLabel", listen);
             SceneKit.SetReference(view, "lanterns", lanternKit);
             return view;
         }
@@ -909,6 +915,11 @@ namespace EchoMaze.EditorTools
             Canvas canvas = EnsurePanel("Pause Panel", out Transform content, out Text heading);
             heading.text = Track("HELD YOUR BREATH");
 
+            // The vignette wash is transparent in the centre by design. A pause page is not the menu:
+            // nothing of the room should read through it, so it gets a solid full-screen ground of its own.
+            EnsureImage(content, "black", EnsureSolidSprite(), Image.Type.Simple, Vector2.zero, Vector2.zero,
+                        new Color(0f, 0f, 0f, 0.86f), true, 0);
+
             EnsureCard(content, new Vector2(0f, -20f), new Vector2(760f, 700f));
             EnsureDivider(content, "Divider", new Vector2(0f, 185f), new Vector2(620f, 2f));
 
@@ -977,6 +988,10 @@ namespace EchoMaze.EditorTools
             SceneKit.SetReference(panel, "fade", fade);
             SceneKit.SetReference(panel, "typewriter", typewriter);
             SceneKit.SetReference(panel, "summaryLabel", summary);
+            SceneKit.SetReference(panel, "headingLabel", heading);
+            Transform menuLabelObject = menu.transform.Find("Label");
+            SceneKit.SetReference(panel, "menuLabel",
+                                  menuLabelObject != null ? menuLabelObject.GetComponent<Text>() : null);
             SceneKit.SetReference(panel, "menuButton", menu);
             SceneKit.SetReference(panel, "emote", emote);
 
@@ -1111,8 +1126,10 @@ namespace EchoMaze.EditorTools
             // Five entries now, so the column starts higher and every gap is even: the start button is
             // the run, "chapters" is the story, and the last three are the room's own furniture.
             Button start = EnsureButton(content, "Start", "begin", new Vector2(0f, 104f), new Vector2(520f, 84f));
-            Button chapters = EnsureButton(content, "Chapters", "chapters", new Vector2(0f, 16f),
-                                           new Vector2(520f, 68f));
+            Button chapters = EnsureButton(content, "Chapters", "chapters", new Vector2(-134f, 16f),
+                                           new Vector2(248f, 68f));
+            Button trials = EnsureButton(content, "Trials", "trials", new Vector2(134f, 16f),
+                                         new Vector2(248f, 68f));
             Button guide = EnsureButton(content, "Guide", "how to play", new Vector2(0f, -62f),
                                         new Vector2(520f, 68f));
             Button calibrate = EnsureButton(content, "Calibrate", "tune your voice", new Vector2(0f, -140f),
@@ -1130,7 +1147,7 @@ namespace EchoMaze.EditorTools
             // that light through the letters themselves, which no shadow behind them can take back.
             Text legend = EnsureLabel(content, "Legend",
                                       "WASD move   mouse aim   Space shout (hold to charge)   F pulse\n" +
-                                      "Shift silent   E door / exit   Esc pause",
+                                      "Shift silent   Ctrl listen   E door / exit   Esc pause",
                                       20, Cyan, new Vector2(0f, -360f), new Vector2(1600f, 80f));
 
             // The band goes in after the labels exist so its position in the draw order is the last
@@ -1155,13 +1172,15 @@ namespace EchoMaze.EditorTools
             SceneKit.SetReferenceArray(entrance, "elements", new UnityEngine.Object[]
             {
                 heading.transform, subtitle.transform, start.transform, chapters.transform,
-                guide.transform, calibrate.transform, quit.transform, status.transform, legend.transform
+                trials.transform, guide.transform, calibrate.transform, quit.transform,
+                status.transform, legend.transform
             });
 
             var menu = canvas.GetComponent<MainMenu>() ?? canvas.gameObject.AddComponent<MainMenu>();
             SceneKit.SetReference(menu, "director", director);
             SceneKit.SetReference(menu, "startButton", start);
             SceneKit.SetReference(menu, "chaptersButton", chapters);
+            SceneKit.SetReference(menu, "trialsButton", trials);
             SceneKit.SetReference(menu, "startLabel", start.transform.Find("Label") != null
                                   ? start.transform.Find("Label").GetComponent<Text>()
                                   : null);
@@ -1197,6 +1216,10 @@ namespace EchoMaze.EditorTools
             GameObject chapterPage = FindOrCreateChild(canvas.transform, "Chapters");
             chapterPage.SetActive(false);
             SceneKit.SetReference(menu, "chapterPanel", EnsureChapterSelect(chapterPage));
+
+            GameObject trialsPage = FindOrCreateChild(canvas.transform, "Trials");
+            trialsPage.SetActive(false);
+            SceneKit.SetReference(menu, "trialsPanel", EnsureTrials(trialsPage));
             return menu;
         }
 
@@ -1534,6 +1557,93 @@ namespace EchoMaze.EditorTools
             System.IO.File.WriteAllBytes(NodePath, texture.EncodeToPNG());
             Object.DestroyImmediate(texture);
             return ImportUiSprite(NodePath, 0);
+        }
+
+        /// <summary>
+        /// The trials page: three rooms outside the story, each introducing a different verb. Rows rather
+        /// than a rail because three is a short list, and a single dossier because a trial is one sitting.
+        /// </summary>
+        static TrialsPanel EnsureTrials(GameObject root)
+        {
+            Transform content = root.transform;
+
+            var pageGroup = SceneKit.EnsureComponent<CanvasGroup>(root);
+            pageGroup.alpha = 1f;
+            pageGroup.interactable = true;
+            pageGroup.blocksRaycasts = true;
+
+            EnsureImage(content, "dim", EnsureSolidSprite(), Image.Type.Simple, Vector2.zero,
+                        Vector2.zero, Color.black, true, 0);
+            EnsureCard(content, Vector2.zero, new Vector2(1260f, 860f));
+            EnsureLabel(content, "Heading", Track("THE OTHER WINGS"), 40, Cyan, new Vector2(0f, 382f),
+                        new Vector2(1100f, 70f), TextAnchor.MiddleCenter, true);
+            Text subtitle = EnsureLabel(content, "Subtitle", "", 21, CyanFaint, new Vector2(0f, 340f),
+                                        new Vector2(1120f, 40f));
+            EnsureDivider(content, "Divider", new Vector2(0f, 306f), new Vector2(1100f, 2f));
+
+            int count = Mathf.Max(1, TrialCatalog.Count);
+            var buttons = new Button[count];
+            var labels = new Text[count];
+            var markers = new Image[count];
+            for (int i = 0; i < count; i++)
+            {
+                float y = 238f - 72f * i;
+                Button row = EnsureButton(content, "Trial " + (i + 1), "trial", new Vector2(0f, y),
+                                          new Vector2(1080f, 62f));
+                buttons[i] = row;
+                Transform label = row.transform.Find("Label");
+                labels[i] = label != null ? label.GetComponent<Text>() : null;
+                markers[i] = EnsureImage(row.transform, "Marker", EnsureSolidSprite(), Image.Type.Simple,
+                                         new Vector2(-500f, 0f), new Vector2(4f, 42f),
+                                         new Color(Cyan.r, Cyan.g, Cyan.b, 0.45f));
+            }
+
+            EnsureDivider(content, "Column", new Vector2(0f, 58f), new Vector2(1100f, 1f));
+
+            var dossierObject = FindOrCreateChild(content, "Dossier");
+            var dossierRect = (RectTransform)dossierObject.transform;
+            dossierRect.anchorMin = Vector2.zero;
+            dossierRect.anchorMax = Vector2.one;
+            dossierRect.offsetMin = Vector2.zero;
+            dossierRect.offsetMax = Vector2.zero;
+            var dossierGroup = SceneKit.EnsureComponent<CanvasGroup>(dossierObject);
+            dossierGroup.alpha = 1f;
+
+            Text numeral = EnsureLabel(dossierObject.transform, "Numeral", "", 18, CyanFaint,
+                                       new Vector2(0f, 18f), new Vector2(1000f, 28f));
+            Text title = EnsureLabel(dossierObject.transform, "Title", "", 40, Cyan,
+                                     new Vector2(0f, -34f), new Vector2(1000f, 54f),
+                                     TextAnchor.MiddleCenter, true);
+            Text body = EnsureLabel(dossierObject.transform, "Body", "", 22, CyanMild,
+                                    new Vector2(0f, -130f), new Vector2(1040f, 120f));
+            body.lineSpacing = 1.2f;
+            Text record = EnsureLabel(dossierObject.transform, "Record", "", 19, CyanFaint,
+                                      new Vector2(0f, -220f), new Vector2(1000f, 30f));
+            Button play = EnsureButton(dossierObject.transform, "Play", "walk this trial",
+                                       new Vector2(0f, -292f), new Vector2(500f, 64f));
+            Transform playLabelObject = play.transform.Find("Label");
+            Text playLabel = playLabelObject != null ? playLabelObject.GetComponent<Text>() : null;
+            Button back = EnsureButton(content, "Back", "back  (Esc)", new Vector2(0f, -352f),
+                                       new Vector2(320f, 52f));
+            Text status = EnsureLabel(content, "Status", "", 18, CyanFaint, new Vector2(0f, -398f),
+                                      new Vector2(1000f, 26f));
+
+            var panel = SceneKit.EnsureComponent<TrialsPanel>(root);
+            SceneKit.SetReference(panel, "group", pageGroup);
+            SceneKit.SetReference(panel, "subtitleLabel", subtitle);
+            SceneKit.SetReference(panel, "statusLabel", status);
+            SceneKit.SetReferenceArray(panel, "trialButtons", ToObjects(buttons));
+            SceneKit.SetReferenceArray(panel, "trialLabels", ToObjects(labels));
+            SceneKit.SetReferenceArray(panel, "trialMarkers", ToObjects(markers));
+            SceneKit.SetReference(panel, "dossierGroup", dossierGroup);
+            SceneKit.SetReference(panel, "dossierNumeral", numeral);
+            SceneKit.SetReference(panel, "dossierTitle", title);
+            SceneKit.SetReference(panel, "dossierBody", body);
+            SceneKit.SetReference(panel, "dossierRecord", record);
+            SceneKit.SetReference(panel, "playButton", play);
+            SceneKit.SetReference(panel, "playLabel", playLabel);
+            SceneKit.SetReference(panel, "backButton", back);
+            return panel;
         }
 
         /// <summary>

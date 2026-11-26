@@ -24,6 +24,10 @@ namespace EchoMaze.Gameplay
         [Tooltip("Half-extents of the rectangle the camera centre may not leave, in world units, measured " +
                  "from the level centre. Set by the level builder from the grid; negative means unclamped.")]
         [SerializeField] Vector2 boundsHalf = new Vector2(-1f, -1f);
+        [Tooltip("The rectangle's centre. The grid is centred on the origin; a room-chain room is not.")]
+        [SerializeField] Vector2 boundsCentre = Vector2.zero;
+        [Tooltip("Orthographic size the rig is easing towards. Negative means 'do not change the camera'.")]
+        [SerializeField] float targetSize = -1f;
 
         Camera cam;
 
@@ -34,7 +38,22 @@ namespace EchoMaze.Gameplay
         /// Set by the level from the grid it just read. Half-extents rather than min/max because the grid is
         /// centred on the origin by construction, and a negative axis means that axis is not clamped at all.
         /// </summary>
-        public void SetBounds(Vector2 half) => boundsHalf = half;
+        public void SetBounds(Vector2 half)
+        {
+            boundsHalf = half;
+            boundsCentre = Vector2.zero;
+        }
+
+        /// <summary>
+        /// Frames one room: the rectangle the camera may move in, its centre, and the size that holds the
+        /// room. Used by <see cref="EchoMaze.Levels.RoomDirector"/> when the player crosses a room boundary.
+        /// </summary>
+        public void SetFrame(Bounds room, float size)
+        {
+            boundsCentre = room.center;
+            boundsHalf = room.extents;
+            targetSize = Mathf.Max(0.5f, size);
+        }
 
         void Awake()
         {
@@ -52,12 +71,24 @@ namespace EchoMaze.Gameplay
                 return;
             }
 
+            if (targetSize > 0f && cam != null)
+            {
+                cam.orthographicSize = Mathf.Lerp(cam.orthographicSize, targetSize,
+                                                  Mathf.Clamp01(followPerSecond * Time.unscaledDeltaTime));
+                if (Mathf.Abs(cam.orthographicSize - targetSize) < 0.01f)
+                {
+                    cam.orthographicSize = targetSize;
+                }
+            }
+
             Vector3 to = Target;
             if (boundsHalf.x >= 0f)
             {
                 Vector2 half = ScreenHalf();
-                to.x = Clamp(to.x, -boundsHalf.x + half.x, boundsHalf.x - half.x);
-                to.y = Clamp(to.y, -boundsHalf.y + half.y, boundsHalf.y - half.y);
+                to.x = Clamp(to.x, boundsCentre.x - boundsHalf.x + half.x,
+                             boundsCentre.x + boundsHalf.x - half.x);
+                to.y = Clamp(to.y, boundsCentre.y - boundsHalf.y + half.y,
+                             boundsCentre.y + boundsHalf.y - half.y);
             }
 
             float t = Mathf.Clamp01(followPerSecond * Time.unscaledDeltaTime);

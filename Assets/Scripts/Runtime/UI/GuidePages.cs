@@ -103,6 +103,8 @@ namespace EchoMaze.UI
                 "                 cheap move here, and it works on glass too.\n" +
                 "  mouse          aim. the echo cone follows it.\n" +
                 "  e              open a door, or take the way out beside it.\n" +
+                "  ctrl            listen: move slowly and see nearby enemies and\n" +
+                "                 landmarks as ripples. no wave leaves you.\n" +
                 "  esc            pause.\n" +
                 "\n" +
                 "sounds you never chose to make:\n" +
@@ -110,10 +112,7 @@ namespace EchoMaze.UI
                 "  a wall         touching it lights it for six seconds, makes a\n" +
                 "                 smaller noise, then the dark takes the line back.\n" +
                 "  yourself       faint warm dots of where you have walked, gone\n" +
-                "                 again after about four seconds.\n" +
-                "\n" +
-                "listen mode is the next milestone: not in this build, and not on\n" +
-                "any menu."),
+                "                 again after about four seconds."),
 
             new GuidePage("what lives in the dark",
                 "you have no attack and one touch ends the run. nothing here is\n" +

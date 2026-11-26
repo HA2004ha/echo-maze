@@ -184,6 +184,7 @@ namespace EchoMaze.UI
             continueButton.onClick.AddListener(Continue);
             GameFlow flow = GameFlow.Active;
             string action = flow == null || !flow.IsRunning ? "PLAY AGAIN" :
+                flow.IsTrialRun ? "TRIAL RESULT  >" :
                 flow.ChapterIndex + 1 < flow.ChapterCount ? "NEXT CHAPTER  >" : "RUN SUMMARY  >";
             Label(buttonRect, action, 18, Color.white, Vector2.zero, Vector2.one, TextAnchor.MiddleCenter);
             Label(root, "ENTER TO CONTINUE", 12, VictoryMapGraphic.Muted,

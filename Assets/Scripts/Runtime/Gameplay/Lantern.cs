@@ -39,6 +39,10 @@ namespace EchoMaze.Gameplay
         SpriteRenderer halo;
         SpriteRenderer core;
         SpriteRenderer[] lines;
+        Sprite glowSprite;
+        Sprite haloSprite;
+        Sprite coreSprite;
+        Sprite lineSprite;
         WallMemory reveal;
         int drawn;
         float retryUntil;
@@ -312,6 +316,29 @@ namespace EchoMaze.Gameplay
             }
         }
 
+        void OnDestroy()
+        {
+            DestroySprite(glowSprite);
+            DestroySprite(haloSprite);
+            DestroySprite(coreSprite);
+            DestroySprite(lineSprite);
+        }
+
+        static void DestroySprite(Sprite sprite)
+        {
+            if (sprite == null)
+            {
+                return;
+            }
+
+            if (sprite.texture != null)
+            {
+                Object.Destroy(sprite.texture);
+            }
+
+            Object.Destroy(sprite);
+        }
+
         // ---------------------------------------------------------------- visuals
 
         void BuildVisuals()
@@ -333,19 +360,22 @@ namespace EchoMaze.Gameplay
             // Below the drawn walls, and above the remembered ones: light is under what it reveals and over
             // what the hand felt.
             glow = EnsureSprite("Glow", SortingOrder - 3);
-            glow.sprite = BuildRadialSprite(64, 2.6f);
+            glowSprite = BuildRadialSprite(64, 2.6f);
+            glow.sprite = glowSprite;
             glow.color = profile.lanternColor;
 
             halo = EnsureSprite("Halo", SortingOrder - 1);
-            halo.sprite = BuildRadialSprite(48, 1.6f);
+            haloSprite = BuildRadialSprite(48, 1.6f);
+            halo.sprite = haloSprite;
             halo.color = profile.lanternInnerColor;
 
             core = EnsureSprite("Core", SortingOrder + 1);
-            core.sprite = BuildRadialSprite(16, 8f);
+            coreSprite = BuildRadialSprite(16, 8f);
+            core.sprite = coreSprite;
             core.color = profile.lanternColor;
 
             lines = new SpriteRenderer[LinePool];
-            Sprite lineSprite = BuildLineSprite();
+            lineSprite = BuildLineSprite();
             for (int i = 0; i < lines.Length; i++)
             {
                 SpriteRenderer line = EnsureSprite("Line_" + i, SortingOrder);

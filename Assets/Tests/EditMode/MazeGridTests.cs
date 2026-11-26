@@ -55,8 +55,9 @@ namespace EchoMaze.Tests
         {
             // A typo in a level file otherwise becomes "the player walks through a wall" three systems away;
             // naming the row is what makes it a two-minute fix instead of an afternoon.
-            Assert.That(() => Tiny("###\n#Q#\n###\n"),
-                        Throws.TypeOf<FormatException>().With.Message.Contains("'Q'"));
+            // Lower-case letters are not room seeds; only the reserved markers and A–Z are known.
+            Assert.That(() => Tiny("###\n#x#\n###\n"),
+                        Throws.TypeOf<FormatException>().With.Message.Contains("'x'"));
         }
 
         [Test]

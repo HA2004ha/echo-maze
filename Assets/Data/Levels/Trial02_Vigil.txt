@@ -1,0 +1,24 @@
+; Echo Maze — Trial 02 "The Vigil" (holdout archetype).
+; One character per cell, 2.0 m per cell, the first grid row below is the TOP of the map.
+; The Z cells are the ring: the count only runs while the body is inside them.
+; The L door is opened by the count, not by the player.
+;
+;   #  wall            .  floor           P  player spawn     E  exit
+;   D  door            L  locked door     Z  holdout ring
+;   C  crawler spawn   c  crawler waypoint    h  hollow
+;   o  pillar          b  box
+#####################
+#.........E.........#
+##########L##########
+#...................#
+#.h.......c.......h.#
+#..c....ZZZZZ....c..#
+#.......ZZZZZ.......#
+#.....o.ZZZZZ.b.....#
+#.......ZZZZZ.......#
+#.......ZZZZZ.......#
+#...................#
+#..c.............c..#
+#...................#
+#.........P.........#
+#####################

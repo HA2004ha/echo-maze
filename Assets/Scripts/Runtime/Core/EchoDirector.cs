@@ -45,15 +45,21 @@ namespace EchoMaze.Core
         [SerializeField] SourceMode sourceMode = SourceMode.ManualOnly;
         [SerializeField] LayerMask echoLayerMask = ~0;
         [SerializeField] EchoRenderer fieldRenderer;
+        [SerializeField] NoiseBoard noiseBoard;
 
         readonly List<PingRecord> pool = new List<PingRecord>(4);
 
         /// <summary>
-        /// Creature ripples: an origin and a birth time on <see cref="Clock"/>, NaN when the slot is free. Fixed and tiny: a roar is rare, and
-        /// a fifth simultaneous one would only replace the oldest, which has nearly faded anyway.
+        /// Creature and listening ripples: origin, birth time and the colour/radius/life of each slot.
+        /// Sixteen is enough for a roar plus several enemies and landmarks during one listening pulse;
+        /// when it is full the oldest is replaced, which is the slot that has nearly faded anyway.
         /// </summary>
-        readonly Vector2[] rippleOrigins = new Vector2[4];
-        readonly float[] rippleBirths = { float.NaN, float.NaN, float.NaN, float.NaN };
+        const int RippleSlots = 16;
+        readonly Vector2[] rippleOrigins = new Vector2[RippleSlots];
+        readonly float[] rippleBirths = new float[RippleSlots];
+        readonly Color[] rippleColors = new Color[RippleSlots];
+        readonly float[] rippleRadii = new float[RippleSlots];
+        readonly float[] rippleLives = new float[RippleSlots];
 
         IEchoSource source;
         ContactFilter2D echoFilter;
@@ -80,6 +86,16 @@ namespace EchoMaze.Core
         public event Action<Vector2, float> NoiseEmitted;
 
         public IEchoSource Source => source;
+
+        /// <summary>The one stream every listener subscribes to. Built lazily on this object.</summary>
+        public NoiseBoard NoiseBoard
+        {
+            get
+            {
+                EnsureNoiseBoard();
+                return noiseBoard;
+            }
+        }
 
         /// <summary>The tuning asset in force, so the debug window and tests read the same numbers the director does.</summary>
         public EchoTuningProfile Profile => profile;
@@ -115,6 +131,12 @@ namespace EchoMaze.Core
         /// </summary>
         public bool EmitEnabled { get; set; } = true;
 
+        /// <summary>
+        /// True while the player holds Listen mode. The microphone still measures, but no wave is allowed
+        /// out: the whole point of listening is that you are not speaking.
+        /// </summary>
+        public bool Listening { get; set; }
+
         /// <summary>Seconds of recovery left, for the HUD cooldown ring.</summary>
         public float CooldownRemaining => Mathf.Max(0f, nextReadyTime - Time.time);
 
@@ -139,7 +161,10 @@ namespace EchoMaze.Core
                 profile = ScriptableObject.CreateInstance<EchoTuningProfile>();
             }
 
+            profile.RepairLegacyDefaults();
             BuildRuntimeState();
+            EnsureNoiseBoard();
+            noiseBoard.Build(echoLayerMask.value);
 
             ApplyStoredGate();
             source = CreateSource();
@@ -158,6 +183,19 @@ namespace EchoMaze.Core
             }
         }
 
+        void EnsureNoiseBoard()
+        {
+            if (noiseBoard == null)
+            {
+                noiseBoard = GetComponent<NoiseBoard>() ?? gameObject.AddComponent<NoiseBoard>();
+            }
+
+            if (noiseBoard != null)
+            {
+                noiseBoard.Build(echoLayerMask.value);
+            }
+        }
+
         /// <summary>
         /// Everything sized from the tuning asset: the shared ray buffer and the ping pool. Split out of
         /// Awake so a swapped profile can rebuild it without a domain reload.
@@ -170,6 +208,11 @@ namespace EchoMaze.Core
             for (int i = 0; i < Mathf.Max(1, profile.maxLivePings); i++)
             {
                 pool.Add(PingRecord.CreatePooled(profile.CapacityRays));
+            }
+
+            for (int i = 0; i < rippleBirths.Length; i++)
+            {
+                rippleBirths[i] = float.NaN;
             }
         }
 
@@ -204,7 +247,7 @@ namespace EchoMaze.Core
 
         void DriveAutoPing()
         {
-            if (source == null || profile.loudnessThreshold <= 0f)
+            if (Listening || source == null || profile.loudnessThreshold <= 0f)
             {
                 return;
             }
@@ -247,9 +290,18 @@ namespace EchoMaze.Core
         /// A sound that draws no wave: a footstep, a wall bump, later the decoy marble and doors. It costs
         /// no cooldown and reveals nothing to its maker, it only travels.
         /// </summary>
-        public void ReportNoise(Vector2 position, float loudness)
+        public void ReportNoise(Vector2 position, float loudness) =>
+            ReportNoise(position, loudness, NoiseKind.Unknown);
+
+        /// <summary>
+        /// The same stream with a source kind. The kind is what lets a listener ignore its own steps and
+        /// lets the future feedback layer say which sound gave the player away.
+        /// </summary>
+        public void ReportNoise(Vector2 position, float loudness, NoiseKind kind)
         {
-            NoiseEmitted?.Invoke(position, Mathf.Clamp01(loudness));
+            float level = Mathf.Clamp01(loudness);
+            noiseBoard?.Emit(new NoiseEvent(position, level, kind));
+            NoiseEmitted?.Invoke(position, level);
         }
 
         /// <summary>
@@ -258,7 +310,14 @@ namespace EchoMaze.Core
         /// walls; it takes no slot in the player's pool and no cooldown; and it is not a noise, so nothing
         /// that listens to <see cref="NoiseEmitted"/> hears it.
         /// </summary>
-        public void EmitRipple(Vector2 origin)
+        public void EmitRipple(Vector2 origin) =>
+            EmitRipple(origin, profile.creatureArcColor, profile.roarWaveRadius, profile.roarWaveSeconds);
+
+        /// <summary>
+        /// Any ring on the visual layer that is not a ping: a roar, an enemy heard through Listen mode, or
+        /// a landmark. It casts no rays and is not a noise event, so it cannot wake anything.
+        /// </summary>
+        public void EmitRipple(Vector2 origin, Color color, float radius, float lifeSeconds)
         {
             int slot = 0;
             for (int i = 0; i < rippleBirths.Length; i++)
@@ -277,12 +336,14 @@ namespace EchoMaze.Core
 
             rippleOrigins[slot] = origin;
             rippleBirths[slot] = Clock;
+            rippleColors[slot] = color;
+            rippleRadii[slot] = Mathf.Max(0.05f, radius);
+            rippleLives[slot] = Mathf.Max(0.05f, lifeSeconds);
         }
 
         void AdvanceRipples(IEchoRenderer renderer)
         {
             LiveRippleCount = 0;
-            float life = Mathf.Max(0.01f, profile.roarWaveSeconds);
             for (int i = 0; i < rippleBirths.Length; i++)
             {
                 if (float.IsNaN(rippleBirths[i]))
@@ -290,6 +351,7 @@ namespace EchoMaze.Core
                     continue;
                 }
 
+                float life = Mathf.Max(0.01f, rippleLives[i]);
                 float t = (Clock - rippleBirths[i]) / life;
                 if (t >= 1f)
                 {
@@ -298,8 +360,8 @@ namespace EchoMaze.Core
                 }
 
                 LiveRippleCount++;
-                renderer?.AddConeOutline(rippleOrigins[i], 0f, Mathf.PI, profile.roarWaveRadius * t, 1f - t,
-                                         profile.creatureArcColor, profile);
+                renderer?.AddConeOutline(rippleOrigins[i], 0f, Mathf.PI, rippleRadii[i] * t, 1f - t,
+                                         rippleColors[i], profile);
             }
         }
 
@@ -317,7 +379,7 @@ namespace EchoMaze.Core
         /// </summary>
         public bool TryWeakPulse()
         {
-            if (!EmitEnabled || Time.time - lastWeakPulseTime < profile.weakPulseCooldown)
+            if (Listening || !EmitEnabled || Time.time - lastWeakPulseTime < profile.weakPulseCooldown)
             {
                 return false;
             }
@@ -361,7 +423,7 @@ namespace EchoMaze.Core
             // A wave is always also a noise. The weak pulse is the quietest thing that can be emitted
             // (loudness 0, so it is heard only inside rho * minRadius), which is what "very low noise"
             // means in the GDD's table without adding a second scale.
-            NoiseEmitted?.Invoke(origin, Mathf.Clamp01(loudness));
+            ReportNoise(origin, loudness, closedRing ? NoiseKind.PlayerPulse : NoiseKind.PlayerPing);
         }
 
         PingRecord AcquireRecord()

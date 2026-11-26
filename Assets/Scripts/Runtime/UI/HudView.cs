@@ -35,6 +35,10 @@ namespace EchoMaze.UI
         [Tooltip("How many lamps are still in the pack. The one HUD line the player can spend.")]
         [SerializeField] LanternKit lanterns;
         [SerializeField] Text lampsLabel;
+        [Tooltip("A standing goal line: hold a countdown, find the plates, turn the valve. Empty on story rooms.")]
+        [SerializeField] Text objectiveLabel;
+        [Tooltip("The one word Listen mode needs: listening, or masked inside a noise zone.")]
+        [SerializeField] Text listenLabel;
 
         [Tooltip("Seconds the chapter title stays up before it fades out. Long enough to read a name, short " +
                  "enough that it is gone before the first ping.")]
@@ -46,6 +50,9 @@ namespace EchoMaze.UI
         float titleUntil = float.NegativeInfinity;
         float noticeUntil = float.NegativeInfinity;
         string lastPrompt = "";
+        string lastLamps = "";
+        string lastObjective = "";
+        string lastListen = "";
 
         /// <summary>The fraction the meter is drawn at, exposed so a test can assert it without a canvas.</summary>
         public float MeterFill => director != null ? director.CooldownFraction : 0f;
@@ -66,6 +73,8 @@ namespace EchoMaze.UI
             {
                 session.Noticed += Notice;
                 session.Hinted += Notice;
+                session.ObjectiveChanged += SetObjective;
+                SetObjective(session.Objective);
             }
 
             if (director == null)
@@ -102,9 +111,57 @@ namespace EchoMaze.UI
 
             if (lampsLabel != null)
             {
-                // Written every frame rather than on an event: a lamp is spent on Q, which the HUD never sees,
-                // and a counter that lags one action behind is worse than no counter.
-                lampsLabel.text = lanterns != null ? "lamps " + lanterns.Remaining : "";
+                // Read every frame, written only when it changes: a lamp is spent on Q, which the HUD never
+                // sees, so it cannot be event-driven; a string allocation every frame is a GC pulse for a
+                // number that changes twice a room.
+                string lamps = lanterns != null ? "lamps " + lanterns.Remaining : "";
+                if (lamps != lastLamps)
+                {
+                    lampsLabel.text = lamps;
+                    lastLamps = lamps;
+                }
+            }
+
+            if (listenLabel != null && player != null)
+            {
+                string listen = "";
+                if (player.IsListening)
+                {
+                    listen = NoiseZone.AnyContains(player.Position) ? "listening · masked" : "listening · ctrl";
+                }
+
+                if (listen != lastListen)
+                {
+                    listenLabel.text = listen;
+                    lastListen = listen;
+                }
+            }
+        }
+
+        void SetObjective(string text)
+        {
+            if (objectiveLabel == null)
+            {
+                return;
+            }
+
+            text ??= "";
+            if (text == lastObjective)
+            {
+                return;
+            }
+
+            objectiveLabel.text = text;
+            lastObjective = text;
+        }
+
+        void OnDestroy()
+        {
+            if (session != null)
+            {
+                session.Noticed -= Notice;
+                session.Hinted -= Notice;
+                session.ObjectiveChanged -= SetObjective;
             }
         }
 

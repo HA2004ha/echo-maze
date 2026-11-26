@@ -53,6 +53,7 @@ namespace EchoMaze.Audio
                 case SoundId.DoorClose: return DoorClose();
                 case SoundId.LampPlace: return LampPlace();
                 case SoundId.Sanctuary: return Sanctuary();
+                case SoundId.Resonance: return Resonance();
 
                 // -- what is hunting you ----------------------------------------------------------
                 case SoundId.Alert: return Alert();
@@ -224,6 +225,16 @@ namespace EchoMaze.Audio
             Tone(buffer, 0f, 1.3f, 392f, 440f, 0.14f, 0.25f, 0.9f);
             Tone(buffer, 0.08f, 1.25f, 587f, 660f, 0.1f, 0.3f, 0.9f);
             Bell(buffer, 0.3f, 1f, 81, 0.06f);
+            return Finish(buffer);
+        }
+
+        /// <summary>A plate answering: one struck note with a long tail, the room's own bell.</summary>
+        static float[] Resonance()
+        {
+            float[] buffer = Buffer(1.6f);
+            Bell(buffer, 0f, 1.5f, 93, 0.18f);
+            Bell(buffer, 0.01f, 1.2f, 108, 0.1f);
+            Tone(buffer, 0f, 1.4f, 622f, 622f, 0.12f, 0.01f, 1.2f);
             return Finish(buffer);
         }
 

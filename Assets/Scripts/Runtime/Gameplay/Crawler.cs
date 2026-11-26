@@ -1,3 +1,4 @@
+using EchoMaze.Audio;
 using EchoMaze.Core;
 using EchoMaze.Data;
 using UnityEngine;
@@ -9,12 +10,10 @@ namespace EchoMaze.Gameplay
     /// measures the two colliders like any other geometry and the wave shows two circles where a wall would
     /// show one line, so no code here describes what the creature looks like to the player.
     ///
-    /// Detection in week 2 is a documented stub: contact kills, and a noise inside the straight-line hearing
-    /// radius H = rho * R(L) makes it walk toward the noise and stand still there for a moment. Week 3
-    /// replaces this with EnemyBrain (suspicion meter, Dormant / Patrol / Curious / Investigate / Chase /
-    /// Lost) fed by NoiseBoard, which is where walls, closed doors, noise zones and hollows enter hearing at
-    /// all. There is no pathfinding: a hunt that runs into a wall is cut short by huntSeconds, which is the
-    /// stub's honest limit and the reason it must not quietly become permanent.
+    /// Detection is <see cref="EnemyBrain"/> fed by <see cref="NoiseBoard"/>: suspicion rises from perceived
+    /// loudness, walls and closed doors attenuate the sound, and the state moves through Curious,
+    /// Investigate and Chase before it is Lost. Contact kills. There is no pathfinding: a hunt that runs
+    /// into a wall is cut short by <c>huntSeconds</c>, which is the honest limit of a straight-line chase.
     /// </summary>
     [RequireComponent(typeof(Rigidbody2D))]
     public sealed class Crawler : MonoBehaviour
@@ -29,7 +28,8 @@ namespace EchoMaze.Gameplay
         {
             Patrol,
             Wait,
-            Investigate
+            Investigate,
+            Chase
         }
 
         [SerializeField] EchoDirector director;
@@ -58,18 +58,27 @@ namespace EchoMaze.Gameplay
         Rigidbody2D body;
         Vector2 startPosition;
         Mode mode;
+        EnemyBrain brain;
+        EnemyState lastBrainState;
         int leg;
         float resumeAt;
         float huntDeadline;
+        float alertFreezeUntil;
         Vector2 huntTarget;
+        Vector2 lastNoise;
         float nextStepTime;
+        bool noiseHooked;
         System.Random pauseRandom;
         System.Random roarRandom;
         float nextRoarTime;
         AudioSource roarVoice;
 
         public Vector2 Position => transform.position;
-        public bool IsHunting => mode == Mode.Investigate;
+        public bool IsHunting => brain != null ? brain.IsHunting : mode == Mode.Investigate || mode == Mode.Chase;
+        public bool IsChasing => brain != null ? brain.IsChasing : mode == Mode.Chase;
+        public float Suspicion => brain != null ? brain.Suspicion : 0f;
+        public EnemyState BrainState => brain != null ? brain.State : EnemyState.Patrol;
+        public bool IsMoving => body != null && body.linearVelocity.sqrMagnitude > 0.0025f;
 
         /// <summary><c>Time.time</c> of the next roar, so a test can check the schedule without waiting it out.</summary>
         public float NextRoarTime => nextRoarTime;
@@ -80,8 +89,10 @@ namespace EchoMaze.Gameplay
         {
             body = GetComponent<Rigidbody2D>();
             startPosition = transform.position;
+            lastNoise = startPosition;
             pauseRandom = new System.Random(seed);
             roarVoice = GetComponent<AudioSource>();
+            EnsureBrain();
             ResetRoarClock();
 
             if (director == null)
@@ -99,17 +110,43 @@ namespace EchoMaze.Gameplay
 
         void OnEnable()
         {
-            if (director != null)
-            {
-                director.NoiseEmitted += OnNoise;
-            }
+            HookNoise(true);
+        }
+
+        void Start()
+        {
+            // The board is created by the director in Awake; a Crawler enabled before that (or added by a
+            // test rig) gets its subscription here rather than silently never hearing anything.
+            HookNoise(true);
+            EnsureBrain();
         }
 
         void OnDisable()
         {
-            if (director != null)
+            HookNoise(false);
+        }
+
+        void HookNoise(bool wanted)
+        {
+            NoiseBoard board = director != null ? director.NoiseBoard : null;
+            if (wanted && !noiseHooked && board != null)
             {
-                director.NoiseEmitted -= OnNoise;
+                board.Noise += OnNoise;
+                noiseHooked = true;
+            }
+            else if (!wanted && noiseHooked && board != null)
+            {
+                board.Noise -= OnNoise;
+                noiseHooked = false;
+            }
+        }
+
+        void EnsureBrain()
+        {
+            if (brain == null && Profile != null)
+            {
+                brain = new EnemyBrain(Profile);
+                lastBrainState = brain.State;
             }
         }
 
@@ -163,8 +200,92 @@ namespace EchoMaze.Gameplay
                 return;
             }
 
+            EnsureBrain();
+
+            // A sanctuary is a threshold, not a wall: the creature stops at it and gives up. The player
+            // can ping freely inside because the sanctuary's own noise is not a lure.
+            if (player != null && Sanctuary.AnyContains(player.Position) && brain != null && brain.IsHunting)
+            {
+                brain.Reset();
+                lastBrainState = EnemyState.Patrol;
+                mode = Mode.Patrol;
+                leg = NextLeg();
+                body.linearVelocity = Vector2.zero;
+                SoundBoard.PlayAt(SoundId.GiveUp, transform.position, 0.7f);
+                return;
+            }
+
+            if (brain != null)
+            {
+                bool lostNow = brain.Tick(Time.fixedDeltaTime);
+                if (lostNow)
+                {
+                    SoundBoard.PlayAt(SoundId.GiveUp, transform.position, 0.7f);
+                    mode = Mode.Wait;
+                    resumeAt = Time.time + 1.2f;
+                    lastBrainState = brain.State;
+                    return;
+                }
+
+                if (brain.State != lastBrainState)
+                {
+                    lastBrainState = brain.State;
+                    if (brain.State == EnemyState.Chase)
+                    {
+                        alertFreezeUntil = Time.time + profile.enemyAlertFreezeSeconds;
+                        SoundBoard.PlayAt(SoundId.Alert, transform.position, 0.8f);
+                    }
+                    else if (brain.State == EnemyState.Investigate)
+                    {
+                        mode = Mode.Investigate;
+                        huntTarget = lastNoise;
+                        huntDeadline = Time.time + huntSeconds;
+                    }
+                    else if (brain.State == EnemyState.Curious)
+                    {
+                        mode = Mode.Wait;
+                        resumeAt = Time.time + lookAroundSeconds;
+                    }
+                    else if (brain.State == EnemyState.Patrol &&
+                             (mode == Mode.Investigate || mode == Mode.Chase))
+                    {
+                        mode = Mode.Patrol;
+                        leg = NextLeg();
+                    }
+                }
+
+                if (brain.State == EnemyState.Chase)
+                {
+                    mode = Mode.Chase;
+                    huntTarget = ChaseTarget();
+                }
+                else if (brain.State == EnemyState.Investigate)
+                {
+                    mode = Mode.Investigate;
+                }
+                else if (brain.State == EnemyState.Curious)
+                {
+                    mode = Mode.Wait;
+                }
+                else if (brain.State == EnemyState.Lost)
+                {
+                    mode = Mode.Wait;
+                    resumeAt = Time.time + 1.2f;
+                }
+            }
+
+            if (Time.time < alertFreezeUntil)
+            {
+                body.linearVelocity = Vector2.zero;
+                return;
+            }
+
             if (mode == Mode.Investigate && Time.time >= huntDeadline)
             {
+                // The week-2 deadline is still the honest limit of a chase with no pathfinding: a creature
+                // pressed against a wall has to give up rather than stand there forever.
+                brain?.Reset();
+                lastBrainState = EnemyState.Patrol;
                 mode = Mode.Patrol;
                 leg = NextLeg();
             }
@@ -181,14 +302,16 @@ namespace EchoMaze.Gameplay
                 return;
             }
 
-            Vector2 destination = mode == Mode.Investigate ? huntTarget : patrolPoints[leg];
+            Vector2 destination = mode == Mode.Investigate || mode == Mode.Chase
+                ? huntTarget
+                : patrolPoints[leg];
             Vector2 to = destination - (Vector2)transform.position;
             float distance = to.magnitude;
 
             if (distance <= arrivalRadius)
             {
                 body.linearVelocity = Vector2.zero;
-                bool arrivedAtANoise = mode == Mode.Investigate;
+                bool arrivedAtANoise = mode == Mode.Investigate || mode == Mode.Chase;
                 mode = Mode.Wait;
                 resumeAt = Time.time + (arrivedAtANoise
                     ? lookAroundSeconds
@@ -196,12 +319,32 @@ namespace EchoMaze.Gameplay
                 return;
             }
 
-            // "Chase" is the week-2 Investigate stub until EnemyBrain lands; it is the only hurry there is.
-            float multiplier = mode == Mode.Investigate
+            float multiplier = mode == Mode.Chase || (brain != null && brain.IsChasing)
                 ? profile.crawlerChaseSpeedMultiplier
                 : profile.crawlerPatrolSpeedMultiplier;
             body.linearVelocity = SlideAlongWalls(to / distance) * (profile.walkSpeed * multiplier);
             EmitStep(profile, multiplier);
+        }
+
+        /// <summary>
+        /// A chase goes to the body only while the body is in clear air. Behind a wall it goes to where the
+        /// noise was heard, which is the whole hider-seeker rule: the creature is chasing a sound, not a
+        /// player it can see through architecture.
+        /// </summary>
+        Vector2 ChaseTarget()
+        {
+            if (player != null && player.IsAlive && director != null)
+            {
+                Vector2 here = transform.position;
+                Vector2 there = player.Position;
+                RaycastHit2D hit = Physics2D.Linecast(here, there, LayerMask.GetMask("EchoTarget"));
+                if (hit.collider == null)
+                {
+                    return there;
+                }
+            }
+
+            return lastNoise;
         }
 
         static readonly ContactFilter2D castFilter = new ContactFilter2D { useTriggers = false };
@@ -251,7 +394,7 @@ namespace EchoMaze.Gameplay
 
             // The noise stream is unchanged by the stomp: the clip is for the player's ears, the report is
             // what the week 3 NoiseBoard and the day 5 debug window read, at the player's footstep loudness.
-            director.ReportNoise(transform.position, profile.footstepLoudness);
+            director.ReportNoise(transform.position, profile.footstepLoudness, NoiseKind.CrawlerStep);
 
             // No per-step pitch jitter: PlayOneShot has no pitch of its own, and bending source.pitch would
             // also bend a roar still in flight on the same source.
@@ -261,37 +404,71 @@ namespace EchoMaze.Gameplay
             }
         }
 
-        void OnNoise(Vector2 position, float loudness)
+        void OnNoise(NoiseEvent noise)
         {
             EchoTuningProfile profile = Profile;
-            if (profile == null)
+            if (profile == null || director == null || director.NoiseBoard == null)
             {
                 return;
             }
 
-            float distance = Vector2.Distance(position, transform.position);
+            if (Sanctuary.AnyContains(noise.Position))
+            {
+                return;
+            }
+
+            float distance = Vector2.Distance(noise.Position, transform.position);
 
             // Its own footsteps are emitted at its own position, and a creature that startled at its own
-            // walking would never patrol. NoiseBoard (week 3) is where friend-or-foe gets decided properly.
+            // walking would never patrol. Close sounds are ignored for the same reason: a player standing
+            // inside the creature has already been caught by the collision, not by hearing.
             if (distance < arrivalRadius)
             {
                 return;
             }
 
-            // A quiet sound made inside a hollow barely carries, unless the Crawler is already hunting.
-            float cover = Hollow.HearingScale(Hollow.AnyContains(position), loudness, IsHunting, profile);
-            if (distance > ArcMath.HearingRadius(loudness, profile) * cover)
+            EnsureBrain();
+            float perceived = director.NoiseBoard.Audibility(noise, transform.position,
+                                                             brain != null && brain.IsChasing, profile,
+                                                             transform);
+            if (perceived <= 0f)
             {
                 return;
             }
 
+            // A shout is a clear event even at the edge of its reach; a footstep is not. This floor keeps
+            // one deliberately loud sound from being read as a door closing softly, while the suspicion
+            // meter still needs a second shout to reach Chase.
+            float signal = noise.Loudness >= 0.5f
+                ? Mathf.Max(perceived, profile.suspicionInvestigate + 0.01f)
+                : perceived;
+            lastNoise = noise.Position;
+            brain?.Hear(signal);
+            if (brain == null)
+            {
+                return;
+            }
+
+            if (brain.State == EnemyState.Investigate)
+            {
+                mode = Mode.Investigate;
+                huntTarget = lastNoise;
+                huntDeadline = Time.time + huntSeconds;
+            }
+            else if (brain.State == EnemyState.Chase)
+            {
+                mode = Mode.Chase;
+                huntTarget = lastNoise;
+            }
+
             // A step booked at the slow patrol beat would make the first hunting step up to 1.5 s late, so
             // the hunt pulls it in to its own, shorter beat the moment it starts.
-            nextStepTime = Mathf.Min(nextStepTime, Time.time + StepInterval(profile.crawlerStepInterval,
-                profile.crawlerPatrolSpeedMultiplier, profile.crawlerChaseSpeedMultiplier));
-            huntTarget = position;
-            huntDeadline = Time.time + huntSeconds;
-            mode = Mode.Investigate;
+            if (brain.IsHunting)
+            {
+                nextStepTime = Mathf.Min(nextStepTime, Time.time + StepInterval(
+                    profile.crawlerStepInterval, profile.crawlerPatrolSpeedMultiplier,
+                    profile.crawlerChaseSpeedMultiplier));
+            }
         }
 
         void OnCollisionEnter2D(Collision2D collision)
@@ -320,8 +497,12 @@ namespace EchoMaze.Gameplay
             leg = 0;
             resumeAt = 0f;
             huntDeadline = 0f;
+            alertFreezeUntil = 0f;
+            lastNoise = startPosition;
             nextStepTime = 0f;
             pauseRandom = new System.Random(seed);
+            brain?.Reset();
+            lastBrainState = brain != null ? brain.State : EnemyState.Patrol;
             ResetRoarClock();
         }
 

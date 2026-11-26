@@ -190,6 +190,23 @@ namespace EchoMaze.Gameplay
             }
         }
 
+        void OnDestroy()
+        {
+            // The dash is a runtime texture, so it is this component's to free. A scene load otherwise
+            // leaves one 32x32 texture per room in memory for the rest of the process.
+            if (dash == null)
+            {
+                return;
+            }
+
+            if (dash.texture != null)
+            {
+                Destroy(dash.texture);
+            }
+
+            Destroy(dash);
+        }
+
         /// <summary>
         /// Generated, not imported: this is a line, not art, and the alternative is a scene reference to a
         /// texture that has to be shipped and re-imported for the sake of one soft rectangle. (A runtime

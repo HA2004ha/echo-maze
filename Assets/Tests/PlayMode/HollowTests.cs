@@ -46,7 +46,9 @@ namespace EchoMaze.Tests.PlayMode
             CrawlerAt(Cover + Vector2.up * 5f);
             director.ReportNoise(Cover + Vector2.up * (5f - footstepAt), profile.footstepLoudness);
 
-            Assert.IsTrue(crawler.IsHunting, "the control: the same footstep in the open must be heard");
+            // A quiet sound at half its hearing radius is a tick on the suspicion meter, not a hunt. The
+            // control here is that the open-air sound was heard at all; the hollow case asserts it was not.
+            Assert.Greater(crawler.Suspicion, 0f, "the control: the same footstep in the open must be heard");
         }
 
         [Test]
@@ -73,7 +75,8 @@ namespace EchoMaze.Tests.PlayMode
             CrawlerAt(Cover + Vector2.up * footstepAt);
             Vector2 elsewhere = Cover + Vector2.up * (footstepAt + 1f);
             director.ReportNoise(elsewhere, profile.manualEchoLoudness);
-            Assert.IsTrue(crawler.IsHunting);
+            director.ReportNoise(elsewhere, profile.manualEchoLoudness);
+            Assert.IsTrue(crawler.IsChasing);
 
             director.ReportNoise(Cover, profile.footstepLoudness);
 

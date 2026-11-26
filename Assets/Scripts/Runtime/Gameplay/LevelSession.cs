@@ -47,6 +47,13 @@ namespace EchoMaze.Gameplay
         /// <summary>Raised on pause and on resume: the panel is the only listener and it needs both edges.</summary>
         public event Action<bool> PauseToggled;
 
+        /// <summary>
+        /// A second, quieter HUD line for a level's own goal: hold a countdown, find two plates, turn a
+        /// valve. It is separate from <see cref="Noticed"/> because an objective is a standing fact about
+        /// the room, not an event that happened once.
+        /// </summary>
+        public event Action<string> ObjectiveChanged;
+
         /// <summary>Raised when the exit is reached. Only GameFlow listens.</summary>
         public event Action Completed;
 
@@ -59,6 +66,9 @@ namespace EchoMaze.Gameplay
         public string ChapterTitle => chapterTitle;
         public bool IsPaused => paused;
         public bool IsComplete { get; private set; }
+
+        /// <summary>The standing goal line on the HUD, empty when this room has no special objective.</summary>
+        public string Objective { get; private set; } = "";
 
         /// <summary>Waves emitted since the chapter opened, including the ones the microphone made.</summary>
         public int PingCount { get; private set; }
@@ -96,15 +106,22 @@ namespace EchoMaze.Gameplay
                 return;
             }
 
-            // Unscaled from the first frame: the pause freezes the clock this accumulates on, so the run's
-            // time is the time spent playing rather than the time spent staring at a panel.
-            ElapsedSeconds += Time.unscaledDeltaTime;
-
+            // Esc is read before the pause guard: it is the only input that has to work while paused.
             Keyboard keyboard = Keyboard.current;
             if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
             {
                 SetPaused(!paused);
+                return;
             }
+
+            if (paused)
+            {
+                // The run's clock is the time spent playing, not the time spent reading a panel. The
+                // update loop keeps running at timeScale 0, so this guard is the clock.
+                return;
+            }
+
+            ElapsedSeconds += Time.unscaledDeltaTime;
         }
 
         /// <summary>
@@ -156,6 +173,19 @@ namespace EchoMaze.Gameplay
         public void Notice(string text)
         {
             Noticed?.Invoke(text);
+        }
+
+        /// <summary>Sets the standing objective line. Empty clears it.</summary>
+        public void SetObjective(string text)
+        {
+            text ??= "";
+            if (Objective == text)
+            {
+                return;
+            }
+
+            Objective = text;
+            ObjectiveChanged?.Invoke(Objective);
         }
 
         /// <summary>

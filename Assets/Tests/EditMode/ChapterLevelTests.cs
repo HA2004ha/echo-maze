@@ -149,7 +149,7 @@ namespace EchoMaze.Tests
                 HashSet<Vector2Int> reachable = grid.Reachable(Spawn(grid), true);
 
                 foreach (char marker in new[] { MazeGrid.Crawler, MazeGrid.Patrol, MazeGrid.Hollow,
-                                                MazeGrid.Sanctuary, MazeGrid.Glass })
+                                                MazeGrid.Sanctuary, MazeGrid.Glass, MazeGrid.NoiseZone })
                 {
                     foreach (Vector2Int cell in grid.FindAll(marker))
                     {

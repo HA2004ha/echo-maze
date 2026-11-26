@@ -21,7 +21,6 @@ namespace EchoMaze.EditorTools
 
             BootSceneSetup.Build();
             ChapterSceneSetup.BuildAll();
-            Level02SceneSetup.BuildLevel();
             SandboxSceneSetup.BuildSandbox();
 
             ApplyBuildScenes();

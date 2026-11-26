@@ -69,18 +69,14 @@ namespace EchoMaze.Core
                 if (TryMerge(starts[i], ends[i], a, b, mergeDistance, out Vector2 ma, out Vector2 mb))
                 {
                     // This touch is the newest thing the player knows about that line, so the line takes
-                    // the new birth time: leaning on a wall again relights the seconds it had left. The
-                    // version is bumped only when the span actually grew, because a redraw that draws the
-                    // same line is a redraw nobody needed.
+                    // the new birth time: leaning on a wall again relights the six seconds it had left.
+                    // The version is bumped even when the span did not grow: the birth time is part of
+                    // what the renderer draws, and a re-touch is exactly the change that must stop the
+                    // line from fading at its original deadline.
                     born[i] = time;
-
-                    if (ma != starts[i] || mb != ends[i])
-                    {
-                        starts[i] = ma;
-                        ends[i] = mb;
-                        Version++;
-                    }
-
+                    starts[i] = ma;
+                    ends[i] = mb;
+                    Version++;
                     return;
                 }
             }

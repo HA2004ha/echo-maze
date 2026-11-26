@@ -40,6 +40,13 @@ namespace EchoMaze.UI
         [SerializeField] GuidePanel guidePanel;
         [Tooltip("The chapter page, likewise: this class opens it and does not know what a node is.")]
         [SerializeField] ChapterSelectPanel chapterPanel;
+        [SerializeField] Button trialsButton;
+        [SerializeField] TrialsPanel trialsPanel;
+
+        /// <summary>Set by a finished trial before the menu loads, so the player lands on the page they left.</summary>
+        public static bool OpenTrialsOnMenu;
+
+        string lastStatus;
 
         void Awake()
         {
@@ -51,6 +58,11 @@ namespace EchoMaze.UI
             if (chaptersButton != null)
             {
                 chaptersButton.onClick.AddListener(OpenChapters);
+            }
+
+            if (trialsButton != null)
+            {
+                trialsButton.onClick.AddListener(OpenTrials);
             }
 
             if (guideButton != null)
@@ -83,6 +95,11 @@ namespace EchoMaze.UI
                 chapterPanel.gameObject.SetActive(false);
             }
 
+            if (trialsPanel != null)
+            {
+                trialsPanel.gameObject.SetActive(false);
+            }
+
             if (director != null)
             {
                 // The menu is not a room. It listens to the microphone so the status line and the
@@ -96,6 +113,12 @@ namespace EchoMaze.UI
         {
             WriteStartLabel();
 
+            if (OpenTrialsOnMenu)
+            {
+                OpenTrialsOnMenu = false;
+                OpenTrials();
+            }
+
             // Gamepad and keyboard navigation start from nothing, and an EventSystem with no selection
             // shows no highlight and submits no button — the first frame of a pad user on the menu is
             // otherwise a dead screen. The menu's own first entry point is the beginning of the run.
@@ -108,9 +131,10 @@ namespace EchoMaze.UI
 
         void Update()
         {
-            if (statusLabel != null && director != null)
+            if (statusLabel != null && director != null && director.SourceStatus != lastStatus)
             {
-                statusLabel.text = director.SourceStatus;
+                lastStatus = director.SourceStatus;
+                statusLabel.text = lastStatus;
             }
         }
 
@@ -127,6 +151,11 @@ namespace EchoMaze.UI
         public void OpenChapters()
         {
             chapterPanel?.Open();
+        }
+
+        public void OpenTrials()
+        {
+            trialsPanel?.Open();
         }
 
         public void OpenCalibration()

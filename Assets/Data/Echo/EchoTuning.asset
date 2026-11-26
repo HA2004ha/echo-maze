@@ -69,9 +69,27 @@ MonoBehaviour:
   walkSpeed: 2.5
   silentSpeed: 1
   footstepInterval: 0.55
+  listenSpeed: 1
   footstepLoudness: 0.12
   bumpLoudness: 0.04
   rho: 0.8
+  hearingWallAttenuation: 0.55
+  hearingDoorAttenuation: 0.3
+  hearingNoiseZoneAttenuation: 0.3
+  suspicionGainPerLoudness: 1
+  suspicionDrainPerSecond: 0.25
+  suspicionCurious: 0.3
+  suspicionInvestigate: 0.6
+  suspicionChase: 1
+  enemyLostSeconds: 5
+  enemyAlertFreezeSeconds: 0.5
+  listenRadius: 4
+  listenPulseInterval: 0.45
+  listenEnemyRadius: 1.2
+  listenLandmarkRadius: 1.1
+  listenRippleSeconds: 0.8
+  listenEnemyAlpha: 0.35
+  listenLandmarkAlpha: 0.25
   crawlerPatrolSpeedMultiplier: 0.4
   crawlerChaseSpeedMultiplier: 0.8
   crawlerStepInterval: 1.5
@@ -103,6 +121,18 @@ MonoBehaviour:
   loudnessHold: 0.25
   simulatedLoudness: 0.7
   simulatedEventInterval: 1.6
+  calibrationSeconds: 3
+  calibrationOpenFraction: 0.45
+  calibrationTargetLoudness: 0.6
+  calibrationMinOpenRms: 0.008
+  calibrationMaxOpenRms: 0.09
+  calibrationCloseRatio: 0.6
+  calibrationFloorRms: 0.004
+  interactionRange: 1
+  doorOpenLoudness: 0.22
+  doorCloseLoudness: 0.34
+  noisyFloorLoudness: 0.16
+  noisyFloorStepInterval: 0.45
   weakPulseRadius: 1.5
   weakPulseRays: 97
   weakPulseCooldown: 1.2
@@ -113,6 +143,15 @@ MonoBehaviour:
   wallMemoryAlpha: 0.45
   wallMemoryThicknessScale: 0.6
   wallMemoryFadeInSeconds: 0.25
+  wallMemoryHoldSeconds: 6
+  wallMemoryFadeOutSeconds: 1.2
+  lanternRevealRadius: 5.5
+  lanternColor: {r: 1, g: 0.78, b: 0.45, a: 1}
+  lanternInnerColor: {r: 1, g: 0.52, b: 0.18, a: 1}
+  lanternGlowAlpha: 0.22
+  lanternFlickerDepth: 0.16
+  lanternEdgeFadeFraction: 0.35
+  lanternRevealAlpha: 0.6
   trailSeconds: 4
   trailStepDistance: 0.35
   trailColor: {r: 0.95, g: 0.88, b: 0.72, a: 1}

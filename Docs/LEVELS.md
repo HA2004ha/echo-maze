@@ -1,11 +1,14 @@
-# Levels — the ten chapters, and how to add the eleventh
+# Levels — the ten chapters, three trials, and how to add the next one
 
-The run is **ten chapters**, from a room with nothing in it to the sump. Every room is a text file; the scene
-that plays it is generated. This document is the part that has to survive a half-finished branch: what is
-written by hand, what is generated, and the commands that rebuild everything.
+The run is **ten chapters**, from a room with nothing in it to the sump, plus **three trials** outside the
+ladder. Every room is a text file; the scene that plays it is generated. This document is the part that has
+to survive a half-finished branch: what is written by hand, what is generated, and the commands that rebuild
+everything. The per-room admin pack is [LEVELS/README.md](LEVELS/README.md), with one page per room in
+English and Persian.
 
 - The story, the order, the difficulty and the map of each chapter: `Assets/Scripts/Runtime/Gameplay/ChapterStory.cs`
-- The maps: `Assets/Data/Levels/LevelNN_*.txt`
+- The trials: `TrialCatalog` in the same file
+- The maps: `Assets/Data/Levels/LevelNN_*.txt` and `TrialNN_*.txt`
 - The generator for a first draft of a map: `Tools/level_forge.py`
 - The scene builder: `Assets/Scripts/Editor/ChapterSceneSetup.cs`
 
@@ -14,7 +17,7 @@ written by hand, what is generated, and the commands that rebuild everything.
 | # | scene | room | grid | size | camera | shares it | grade |
 |---|-------|------|------|------|--------|-----------|-------|
 | I | `Level01_Maze` | the maze | `Level01_Maze.txt` | — | 6 | nothing | tutorial |
-| II | `Level02_Corridor` | the corridor | hand-built (`Level02SceneSetup`) | — | — | one crawler | easy |
+| II | `Level02_Corridor` | the corridor | `Level02_Corridor.txt` | 21×13 | 6 | one crawler, glass, hollow, sanctuary | easy |
 | III | `Level03_FloodedWing` | the flooded wing | `Level03_FloodedWing.txt` | 21×13 | 6 | glass, hollow, sanctuary | easy |
 | IV | `Level04_ListeningRoom` | the listening room | `Level04_ListeningRoom.txt` | 21×15 | 6 | crawler, hollow, glass | medium |
 | V | `Level05_SumpStairs` | the sump stairs | `Level05_SumpStairs.txt` | 23×15 | 6 | crawler, 2 doors | medium |
@@ -26,6 +29,15 @@ written by hand, what is generated, and the commands that rebuild everything.
 
 Difficulty climbs in one direction only; `ChapterLevelTests.TheLadder_OnlyEverGetsHarder` fails the suite if a
 new chapter is inserted out of order.
+
+The three trials are deliberately outside that ladder: they are single sittings with their own page and their
+own `echo.trial.*` progress keys.
+
+| # | scene | room | archetype | objective |
+|---|-------|------|-----------|-----------|
+| T1 | `Trial01_Quarters` | the quarters | rooms | find the valve in J, open the locked door L into K |
+| T2 | `Trial02_Vigil` | the vigil | holdout | stay in the `Z` ring for 60 s; the count opens L |
+| T3 | `Trial03_BellRoom` | the bell room | resonance | light the three `R` plates; they open L |
 
 ## Lanterns
 
@@ -78,7 +90,23 @@ The budget is `LanternStock`, pure and EditMode-tested; the spending is `Lantern
    ```
 
    or, in the editor, `Tools ▸ Echo Maze ▸ Build Everything`. That is the whole loop. `Build Chapter Scenes`
-   alone rebuilds only the grid chapters, which is faster while iterating on one room.
+   alone rebuilds only the grid chapters and trials, which is faster while iterating on one room.
+
+## Adding a trial or an archetype
+
+A trial is a `ChapterStory` entry in `TrialCatalog` with `kind: LevelKind.Trial`. It needs a map, a
+`DocPath`, an archetype and a `goalSeconds` (only holdout reads it). The `trials` button on the menu opens the
+page; a trial opens when the story chapter that introduces its vocabulary is walked (`UnlockChapter` in
+`TrialCatalog`).
+
+- `Rooms`: put one free capital letter (`A`–`Z`, except the reserved markers) in each chamber. The camera
+  frames the room the body is in.
+- `Holdout`: put `Z` cells in the ring and `L` on the exit. The `HoldoutObjective` opens the door after
+  `goalSeconds` inside the ring.
+- `Resonance`: put `R` cells on the floor. The first answers a shout, the second the F pulse, the third any
+  echo. All of them open the doors.
+
+The one-page admin rules for each shape are [LEVELS/AUTHORING.md](LEVELS/AUTHORING.md).
 
 ## The legend
 
@@ -86,9 +114,11 @@ The header of every map repeats this. `;` starts a comment line.
 
 ```
 #  wall            .  floor           P  player spawn (exactly one)
-E  exit            D  door            S  sanctuary / checkpoint
-G  glass           o  pillar          b  wooden box
+E  exit            D  door            L  locked door (opened by the room)
+S  sanctuary       G  glass           o  pillar          b  wooden box
 C  crawler spawn   c  crawler waypoint    h  hollow (hides a quiet player)
+V  valve           R  resonance plate    Z  holdout ring
+N  noise zone      A–Z (free letters) a room seed for the room-by-room camera
 ```
 
 `C`, `c` and `h` are placed by the scene builder rather than by the level's runtime code, because a creature
@@ -134,9 +164,17 @@ logs the file name and leaves the scene empty rather than shipping a room with n
 # scenes, build list, player settings
 "-executeMethod" EchoMaze.EditorTools.GameBootstrap.BuildEverything
 
-# the ten maps, the story, the page's wiring
+# the maps, the story, the trials and the page wiring
 "-runTests" "-testPlatform" EditMode "-testResults" Logs/editmode.xml
 
-# the real thing, with the story page captured
+# the real thing, with the story and trials pages captured
 ./Builds/StandaloneLinux64/echo-maze.x86_64 -echo-shot out.png -echo-chapters -echo-quit
+./Builds/StandaloneLinux64/echo-maze.x86_64 -echo-shot trials.png -echo-trials -echo-quit
+
+# one room, with a lamp placed, for an admin screenshot
+./Builds/StandaloneLinux64/echo-maze.x86_64 -echo-scene Trial01_Quarters \
+    -echo-to-lantern -echo-shot out.png -echo-quit
 ```
+
+In the editor, **Tools ▸ Echo Maze ▸ Level Studio** selects a room, opens its generated scene, rebuilds
+one scene, opens its admin page and validates the map's `P`/`E` and door rule.

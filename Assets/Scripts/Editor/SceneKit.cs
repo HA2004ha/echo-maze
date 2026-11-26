@@ -155,6 +155,10 @@ namespace EchoMaze.EditorTools
             var existing = AssetDatabase.LoadAssetAtPath<EchoTuningProfile>(TuningPath);
             if (existing != null)
             {
+                // New hearing fields on an asset authored before they existed read as zero in the
+                // inspector and would silence the player. Repair and persist them at build time.
+                existing.RepairLegacyDefaults();
+                EditorUtility.SetDirty(existing);
                 return existing;
             }
 
@@ -1059,6 +1063,15 @@ namespace EchoMaze.EditorTools
         /// disables itself on an incomplete setup and <c>Cursor.visible</c> is left alone, so a machine that
         /// cannot have the reticle keeps the pointer it already has.
         /// </summary>
+        public static ListenField EnsureListenField(Player player, EchoDirector director)
+        {
+            GameObject go = FindOrCreate("Listen Field");
+            var field = EnsureComponent<ListenField>(go);
+            SetReference(field, "player", player);
+            SetReference(field, "director", director);
+            return field;
+        }
+
         public static GameObject EnsureAimCursor(GameObject player)
         {
             Sprite ring = EnsureCursorSprite(CursorRingPath, RingCoverage);
@@ -1436,7 +1449,8 @@ namespace EchoMaze.EditorTools
         /// a hole.
         /// </summary>
         public static MazeLevel EnsureMazeLevel(string levelPath, float cellSize, EchoDirector director,
-                                                Player player, LevelSession session, PlayerCameraRig rig)
+                                                Player player, LevelSession session, PlayerCameraRig rig,
+                                                float goalSeconds = 60f)
         {
             var file = AssetDatabase.LoadAssetAtPath<TextAsset>(levelPath);
             if (file == null)
@@ -1452,6 +1466,7 @@ namespace EchoMaze.EditorTools
             SetReference(level, "player", player);
             SetReference(level, "session", session);
             SetReference(level, "cameraRig", rig);
+            SetFloat(level, "holdoutSeconds", Mathf.Max(1f, goalSeconds));
             return level;
         }
 
@@ -1474,11 +1489,17 @@ namespace EchoMaze.EditorTools
         /// the load of the first chapter, so it is created before any level exists and reaches the levels
         /// through its own static.
         /// </summary>
-        public static GameFlow EnsureGameFlow(string[] chapters, string menuScene)
+        public static GameFlow EnsureGameFlow(string[] chapters, string menuScene,
+                                              string[] trials = null)
         {
             GameObject go = FindOrCreate("Game Flow");
             var flow = EnsureComponent<GameFlow>(go);
             SetStringArray(flow, "chapterScenes", chapters);
+            if (trials != null)
+            {
+                SetStringArray(flow, "trialScenes", trials);
+            }
+
             SetString(flow, "menuScene", menuScene);
             return flow;
         }

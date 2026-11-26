@@ -14,7 +14,8 @@ namespace EchoMaze.Gameplay
     /// </summary>
     public static class ChapterProgress
     {
-        const string Prefix = "echo.story.";
+        const string StoryPrefix = "echo.story.";
+        const string TrialPrefix = "echo.trial.";
 
         /// <summary>One chapter's record. <see cref="Complete"/> false means the other values mean nothing.</summary>
         public readonly struct Record
@@ -35,24 +36,25 @@ namespace EchoMaze.Gameplay
             public int Retries { get; }
         }
 
-        static string Key(string scene, string leaf) => Prefix + scene + "." + leaf;
+        static string Key(string scene, string leaf, bool trial) =>
+            (trial ? TrialPrefix : StoryPrefix) + scene + "." + leaf;
 
-        public static bool IsComplete(string scene) =>
-            !string.IsNullOrEmpty(scene) && PlayerPrefs.GetInt(Key(scene, "done"), 0) == 1;
+        public static bool IsComplete(string scene, bool trial = false) =>
+            !string.IsNullOrEmpty(scene) && PlayerPrefs.GetInt(Key(scene, "done", trial), 0) == 1;
 
-        public static Record Read(string scene)
+        public static Record Read(string scene, bool trial = false)
         {
-            if (!IsComplete(scene))
+            if (!IsComplete(scene, trial))
             {
                 return new Record(false, false, 0f, 0, 0);
             }
 
             const float noTime = -1f;
-            float best = PlayerPrefs.GetFloat(Key(scene, "best"), noTime);
+            float best = PlayerPrefs.GetFloat(Key(scene, "best", trial), noTime);
             bool hasBest = best >= 0f;
             return new Record(true, hasBest, hasBest ? best : 0f,
-                              PlayerPrefs.GetInt(Key(scene, "waves"), 0),
-                              PlayerPrefs.GetInt(Key(scene, "retries"), 0));
+                              PlayerPrefs.GetInt(Key(scene, "waves", trial), 0),
+                              PlayerPrefs.GetInt(Key(scene, "retries", trial), 0));
         }
 
         /// <summary>
@@ -60,34 +62,36 @@ namespace EchoMaze.Gameplay
         /// numbers are; the stored run is only replaced when it is faster, so the record on the node is a
         /// best rather than a latest. Returns true when this run set the record (and so is worth a stamp).
         /// </summary>
-        public static bool MarkComplete(string scene, int waves, int retries, float seconds)
+        public static bool MarkComplete(string scene, int waves, int retries, float seconds,
+                                        bool trial = false)
         {
             if (string.IsNullOrEmpty(scene))
             {
                 return false;
             }
 
-            bool already = IsComplete(scene);
-            bool improved = !already || !Read(scene).HasBest || seconds < PlayerPrefs.GetFloat(Key(scene, "best"), float.MaxValue);
+            bool already = IsComplete(scene, trial);
+            bool improved = !already || !Read(scene, trial).HasBest ||
+                            seconds < PlayerPrefs.GetFloat(Key(scene, "best", trial), float.MaxValue);
 
-            PlayerPrefs.SetInt(Key(scene, "done"), 1);
+            PlayerPrefs.SetInt(Key(scene, "done", trial), 1);
             if (improved)
             {
-                PlayerPrefs.SetFloat(Key(scene, "best"), Mathf.Max(0f, seconds));
-                PlayerPrefs.SetInt(Key(scene, "waves"), Mathf.Max(0, waves));
-                PlayerPrefs.SetInt(Key(scene, "retries"), Mathf.Max(0, retries));
+                PlayerPrefs.SetFloat(Key(scene, "best", trial), Mathf.Max(0f, seconds));
+                PlayerPrefs.SetInt(Key(scene, "waves", trial), Mathf.Max(0, waves));
+                PlayerPrefs.SetInt(Key(scene, "retries", trial), Mathf.Max(0, retries));
             }
 
             PlayerPrefs.Save();
             return improved;
         }
 
-        /// <summary>Forgets one chapter. Used by the tests and by nothing in the game.</summary>
-        public static void Forget(string scene)
+        /// <summary>Forgets one chapter or trial. Used by the tests and by nothing in the game yet.</summary>
+        public static void Forget(string scene, bool trial = false)
         {
             foreach (string leaf in new[] { "done", "best", "waves", "retries" })
             {
-                PlayerPrefs.DeleteKey(Key(scene, leaf));
+                PlayerPrefs.DeleteKey(Key(scene, leaf, trial));
             }
 
             PlayerPrefs.Save();

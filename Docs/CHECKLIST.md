@@ -9,11 +9,14 @@ The run is **ten chapters** (`ChapterCatalog`); every scene exists and every one
 The ladder, the map legend and the three-edit loop are in [LEVELS.md](LEVELS.md).
 
 - **I — the maze** (`Level01_Maze`). 21 × 15 cells at 2 m, built from `Level01_Maze.txt`. No enemies.
-- **II — the corridor** (`Level02_Corridor`). The 7 × 5 m hand-built blockout: walls, pillar, box corner, two
-  alcoves (hollows), an exit tile, and one Crawler on the week-2 placeholder hearing.
+- **II — the corridor** (`Level02_Corridor`). 21 × 13 cells at 2 m, built from `Level02_Corridor.txt`:
+  a loop, two doors, a sanctuary, a hollow, glass and one Crawler on `EnemyBrain`.
 - **III–X** (`Level03_FloodedWing` … `Level10_Sump`). Grid maps from `Assets/Data/Levels/*.txt`, built by
   `ChapterSceneSetup`: crawlers from chapter IV on (III has none), glass, doors, hollows and sanctuaries as
   the ladder says.
+- **Trials** (`Trial01_Quarters`, `Trial02_Vigil`, `Trial03_BellRoom`): the rooms, holdout and resonance
+  shapes. They have their own page, their own progress keys and their own admin pages under
+  [LEVELS/README.md](LEVELS/README.md).
 - `Sandbox`: echo test scene, not a level.
 
 ## 0. Platform
@@ -31,21 +34,21 @@ The ladder, the map legend and the three-edit loop are in [LEVELS.md](LEVELS.md)
 - [x] Death snarl: `Death_snarl.wav` (CC0, from the monster clips, pitched down) played flat at the moment of death (`DeathSnarl`, `deathSoundVolume`)
 - [x] First safe spot: `Hollow` (quiet sounds ×0.15, loud ones and a chasing Crawler ignore it) with "You are hidden" / "You are exposed" on the HUD; two hollows in `Level02_Corridor` (the spawn alcove and a north-west pocket). Stub hearing only — the real rule moves into `HeardBy`
 - [x] Level 1 on-screen hints (`LevelHints` / `HintQueue` / `HintTexts`): wave, F pulse, wall touch, Shift, doors; once each, queued, Level 1 only
-- [ ] `NoiseBoard` + pure `HeardBy` (distance, loudness, walls, closed doors, noise zones, hollows) + tests
-- [ ] Route every sound through it: ping, weak pulse, footsteps, wall bump, glass, doors
-- [ ] `EnemyBrain`: suspicion meter, Dormant / Patrol / Curious / Investigate / Chase / Lost, seeded pauses
-- [ ] Alert telegraph (0.5 s freeze + sound) and give-up cue
-- [ ] Crawler on `EnemyBrain`; delete the week-2 hearing stub
-- [ ] Listen mode (hold Ctrl): warm enemy ripples, cool landmark ripples, slow movement
-- [ ] Hollows: hearing × 0.15 except against a chaser; pinging inside breaks cover
-- [ ] Sanctuary: enemies stop and give up at the threshold
+- [x] `NoiseBoard` + pure `NoiseHearing` (distance, loudness, walls, closed doors, noise zones, hollows) + tests (2026-11-26)
+- [x] Route every sound through it: ping, weak pulse, footsteps, wall bump, glass, doors (2026-11-26)
+- [x] `EnemyBrain`: suspicion meter, Patrol / Curious / Investigate / Chase / Lost, seeded pauses (2026-11-26)
+- [x] Alert telegraph (0.5 s freeze + sound) and give-up cue (2026-11-26)
+- [x] Crawler on `EnemyBrain`; the week-2 straight-line hearing stub is gone (2026-11-26)
+- [x] Listen mode (hold Ctrl): warm enemy ripples, cool landmark ripples, slow movement (2026-11-26)
+- [x] Hollows: hearing × 0.15 except against a chaser; pinging inside breaks cover (2026-11-26)
+- [x] Sanctuary: enemies stop and give up at the threshold (2026-11-26)
 - [ ] Memory trace: wall hits stay faint for 10–15 s, walls only
 - [x] Wall memory: touched walls stay as thin neon lines from the player's memory, never re-read from colliders (echo hits do not feed it yet) (2026-10-30); the lines are a 6 s trace since 2026-11-08, not a permanent map
 - [x] Lanterns: 2-3 in the player's pack per room, set down with `Q` wherever they choose; a placed lamp is fixed, draws the walls inside 5.5 m in warm light, and makes no noise (2026-11-08)
 - [x] Footprint trail that vanishes after 4 s (ring buffer, own mesh) (2026-10-30)
 - [ ] Full section reset on death (doors, creatures; a placed lamp stays spent by design)
 - [ ] Calibration silence (≈5 s) at the start of level 1
-- [ ] Corridor polish: loop, doors, wake-trigger door and sanctuary (it is already chapter II in the run)
+- [x] Corridor polish: loop, doors, wake-trigger and sanctuary moved into the `Level02_Corridor.txt` grid (2026-11-26)
 
 ## 2. Week 4 — Spike, fear
 
@@ -59,7 +62,7 @@ The ladder, the map legend and the three-edit loop are in [LEVELS.md](LEVELS.md)
 ## 3. Week 5 — Absorber, level 3, delivery
 
 - [ ] Sound Absorber: rays return nothing, slow, strong hearing
-- [ ] Noise zones: reach × 0.5, hearing × 0.3, Listen mode and trace masked
+- [x] Noise zones: hearing × 0.3 and Listen mode masked (2026-11-26); reach × 0.5 and trace masking remain open
 - [ ] The last room (`Level10_Sump`) finished: exit light, ending; Spike and Absorber remain unplaced in every chapter
 - [ ] Full audio pass (landmarks, enemy footsteps, alert/give-up, heartbeat, doors, UI, echo sound)
 - [ ] Bot sweeps over ρ for the report

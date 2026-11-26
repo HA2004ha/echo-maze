@@ -33,6 +33,8 @@ namespace EchoMaze.Levels
         [SerializeField] LevelSession session;
         [Tooltip("Optional: the rig whose clamp this level sets from its own extent.")]
         [SerializeField] PlayerCameraRig cameraRig;
+        [Tooltip("Seconds a holdout room asks the player to stay in its ring. Written by the chapter builder.")]
+        [SerializeField, Min(1f)] float holdoutSeconds = 60f;
 
         readonly List<Door> doors = new List<Door>();
 
@@ -67,7 +69,12 @@ namespace EchoMaze.Levels
             BuildObstacles();
             BuildDoors(spawn);
             BuildNoiseZones();
+            BuildDeafZones();
             BuildSanctuaries();
+            BuildValves();
+            BuildResonance();
+            BuildHoldout();
+            BuildRooms();
             BuildExit();
 
             player.PlaceAt(grid.WorldOfCell(spawn.x, spawn.y));
@@ -169,9 +176,12 @@ namespace EchoMaze.Levels
             // Doors are closed while the map is walked, so this is the side of each door the player can
             // reach: the corridor the door is at the end of. The leaf goes in that corridor's mouth.
             HashSet<Vector2Int> spawnSide = grid.Reachable(spawn, doorsOpen: false);
+            var doorCells = grid.FindAll(MazeGrid.Door);
+            doorCells.AddRange(grid.FindAll(MazeGrid.LockedDoor));
 
-            foreach (Vector2Int cell in grid.FindAll(MazeGrid.Door))
+            foreach (Vector2Int cell in doorCells)
             {
+                bool locked = grid.CharAt(cell.x, cell.y) == MazeGrid.LockedDoor;
                 bool openEastWest = !grid.IsWall(cell.x - 1, cell.y) && !grid.IsWall(cell.x + 1, cell.y);
                 bool openNorthSouth = !grid.IsWall(cell.x, cell.y - 1) && !grid.IsWall(cell.x, cell.y + 1);
                 bool wallFlanks = openEastWest
@@ -207,7 +217,7 @@ namespace EchoMaze.Levels
                     : -(Vector2)axis;
 
                 var door = go.AddComponent<Door>();
-                door.Build(director, player, true, intoCell, cellSize);
+                door.Build(director, player, true, intoCell, cellSize, locked);
                 doors.Add(door);
 
                 session?.RegisterResetHook(door.ResetToStart);
@@ -257,7 +267,38 @@ namespace EchoMaze.Levels
                 var zone = go.AddComponent<NoisyFloor>();
                 EchoTuningProfile profile = director.Profile;
                 zone.Build(director, player, centre, size, profile.noisyFloorStepInterval);
-                zone.Noised += () => session.Notice("the floor answers your step");
+                zone.Noised += () => session?.Notice("the floor answers your step");
+                session?.RegisterResetHook(zone.ResetRun);
+            }
+        }
+
+        /// <summary>
+        /// The `N` cells are close-air volumes, not glass. They attenuate hearing through them and mask
+        /// Listen mode while the player stands inside; the visual is deliberately nothing at all.
+        /// </summary>
+        void BuildDeafZones()
+        {
+            Transform root = Child("Noise zones");
+            var taken = new HashSet<Vector2Int>();
+            int index = 0;
+            foreach (Vector2Int cell in grid.FindAll(MazeGrid.NoiseZone))
+            {
+                if (!taken.Add(cell))
+                {
+                    continue;
+                }
+
+                var patch = FloodFill(cell, MazeGrid.NoiseZone);
+                foreach (Vector2Int c in patch)
+                {
+                    taken.Add(c);
+                }
+
+                Bounds area = BoundsOfCells(patch);
+                var go = new GameObject("Noise zone " + index++);
+                go.transform.SetParent(root, false);
+                var zone = go.AddComponent<NoiseZone>();
+                zone.Build(area.center, new Vector2(area.size.x, area.size.y));
             }
         }
 
@@ -276,6 +317,8 @@ namespace EchoMaze.Levels
 
                 var zone = go.AddComponent<Sanctuary>();
                 zone.Build(player, session, centre, new Vector2(cellSize, cellSize));
+                var landmark = go.AddComponent<SoundLandmark>();
+                landmark.Build(new Color(0.54f, 0.63f, 0.72f, 1f), 1.1f, "sanctuary");
             }
         }
 
@@ -298,6 +341,221 @@ namespace EchoMaze.Levels
             probe.isTrigger = true;
 
             go.AddComponent<LevelExit>().Build(session);
+            var landmark = go.AddComponent<SoundLandmark>();
+            landmark.Build(new Color(0.54f, 0.63f, 0.72f, 1f), 1.25f, "exit");
+        }
+
+        /// <summary>
+        /// A room-chain level labels each chamber with a capital letter. The letter is floor, so the body
+        /// and the wave treat it as any other cell; here it is a seed for the room's bounds, and the camera
+        /// uses those bounds to frame one room at a time.
+        /// </summary>
+        void BuildRooms()
+        {
+            var seeds = new List<char>();
+            var seenSeeds = new HashSet<char>();
+            for (int y = 0; y < grid.Height; y++)
+            {
+                for (int x = 0; x < grid.Width; x++)
+                {
+                    char c = grid.CharAt(x, y);
+                    if (MazeGrid.IsRoomSeed(c) && seenSeeds.Add(c))
+                    {
+                        seeds.Add(c);
+                    }
+                }
+            }
+
+            if (seeds.Count == 0)
+            {
+                return;
+            }
+
+            Transform root = Child("Rooms");
+            var zones = new List<RoomZone>();
+            foreach (char seed in seeds)
+            {
+                var cells = new List<Vector2Int>();
+                var visited = new HashSet<Vector2Int>();
+                var queue = new Queue<Vector2Int>();
+
+                for (int y = 0; y < grid.Height; y++)
+                {
+                    for (int x = 0; x < grid.Width; x++)
+                    {
+                        if (grid.CharAt(x, y) == seed)
+                        {
+                            var start = new Vector2Int(x, y);
+                            if (visited.Add(start))
+                            {
+                                queue.Enqueue(start);
+                            }
+                        }
+                    }
+                }
+
+                while (queue.Count > 0)
+                {
+                    Vector2Int cell = queue.Dequeue();
+                    cells.Add(cell);
+                    for (int i = 0; i < 4; i++)
+                    {
+                        int nx = cell.x + (i == 0 ? 1 : i == 1 ? -1 : 0);
+                        int ny = cell.y + (i == 2 ? 1 : i == 3 ? -1 : 0);
+                        if (nx < 0 || ny < 0 || nx >= grid.Width || ny >= grid.Height)
+                        {
+                            continue;
+                        }
+
+                        char c = grid.CharAt(nx, ny);
+                        if (c == MazeGrid.Wall || c == MazeGrid.Door || c == MazeGrid.Pillar ||
+                            c == MazeGrid.Box)
+                        {
+                            continue;
+                        }
+
+                        // Another room's letter is a boundary even when the two rooms share open floor:
+                        // a zone is a chamber, not the connected component of the whole level.
+                        if (MazeGrid.IsRoomSeed(c) && c != seed)
+                        {
+                            continue;
+                        }
+
+                        var next = new Vector2Int(nx, ny);
+                        if (visited.Add(next))
+                        {
+                            queue.Enqueue(next);
+                        }
+                    }
+                }
+
+                if (cells.Count == 0)
+                {
+                    continue;
+                }
+
+                var go = new GameObject("Room " + seed);
+                go.transform.SetParent(root, false);
+                var zone = go.AddComponent<RoomZone>();
+                zone.Build(seed, BoundsOfCells(cells));
+                zones.Add(zone);
+            }
+
+            if (zones.Count == 0)
+            {
+                return;
+            }
+
+            var directorObject = new GameObject("Room Director");
+            directorObject.transform.SetParent(transform, false);
+            var director = directorObject.AddComponent<RoomDirector>();
+            director.Build(player, cameraRig, zones.ToArray());
+        }
+
+        void BuildValves()
+        {
+            List<Vector2Int> cells = grid.FindAll(MazeGrid.Valve);
+            if (cells.Count == 0 || player == null)
+            {
+                return;
+            }
+
+            session?.SetObjective("find the valve");
+            Transform root = Child("Valves");
+            int index = 0;
+            foreach (Vector2Int cell in cells)
+            {
+                Vector2 centre = grid.WorldOfCell(cell.x, cell.y);
+                var go = new GameObject("Valve " + index++);
+                go.transform.SetParent(root, false);
+                go.transform.position = centre;
+                go.layer = LayerMask.NameToLayer("Trigger");
+
+                var probe = go.AddComponent<BoxCollider2D>();
+                probe.isTrigger = true;
+                probe.size = new Vector2(cellSize, cellSize) * 1.1f;
+
+                // The wheel is a small hard object in the room: the wave must be able to find it, or a
+                // valve would be a thing the player can only discover by walking into it.
+                var marker = new GameObject(name + " reachable marker");
+                marker.transform.SetParent(go.transform, false);
+                marker.layer = LayerMask.NameToLayer("EchoTarget");
+                var box = marker.AddComponent<BoxCollider2D>();
+                box.size = new Vector2(cellSize, cellSize) * 0.35f;
+                var surface = marker.AddComponent<EchoSurface>();
+                surface.kind = SurfaceKind.Plain;
+                surface.reflectivity = 1f;
+
+                var valve = go.AddComponent<Valve>();
+                valve.Build(director, player, session, doors.ToArray());
+                session?.RegisterResetHook(valve.ResetRun);
+            }
+        }
+
+        /// <summary>
+        /// The resonance room's plates. Each one answers a different sound, so the room teaches the
+        /// loudness dial without a line of text: a shout wakes the first, F wakes the second, and the
+        /// third takes any echo that reaches it.
+        /// </summary>
+        void BuildResonance()
+        {
+            List<Vector2Int> cells = grid.FindAll(MazeGrid.ResonancePlate);
+            if (cells.Count == 0)
+            {
+                return;
+            }
+
+            Transform root = Child("Plates");
+            var plates = new List<ResonancePlate>();
+            for (int i = 0; i < cells.Count; i++)
+            {
+                Vector2Int cell = cells[i];
+                var go = new GameObject("Plate " + i);
+                go.transform.SetParent(root, false);
+                go.transform.position = grid.WorldOfCell(cell.x, cell.y);
+
+                var plate = go.AddComponent<ResonancePlate>();
+                bool fullCircle = i % 3 == 1;
+                float threshold = i % 3 == 0 ? 0.55f : i % 3 == 2 ? 0.15f : 0f;
+                plate.Build(director, threshold, fullCircle);
+                plates.Add(plate);
+            }
+
+            var objectiveObject = new GameObject("Resonance objective");
+            objectiveObject.transform.SetParent(transform, false);
+            var objective = objectiveObject.AddComponent<ResonanceObjective>();
+            objective.Build(plates, session, doors.ToArray());
+            session?.RegisterResetHook(objective.ResetRun);
+        }
+
+        void BuildHoldout()
+        {
+            List<Vector2Int> cells = grid.FindAll(MazeGrid.HoldoutZone);
+            if (cells.Count == 0)
+            {
+                return;
+            }
+
+            var go = new GameObject("Holdout objective");
+            go.transform.SetParent(transform, false);
+            var objective = go.AddComponent<HoldoutObjective>();
+            objective.Build(player, session, BoundsOfCells(cells), holdoutSeconds, doors.ToArray());
+            session?.RegisterResetHook(objective.ResetRun);
+        }
+
+        Bounds BoundsOfCells(List<Vector2Int> cells)
+        {
+            Vector2 min = grid.WorldOfCell(cells[0].x, cells[0].y);
+            Vector2 max = min;
+            foreach (Vector2Int cell in cells)
+            {
+                Vector2 world = grid.WorldOfCell(cell.x, cell.y);
+                min = Vector2.Min(min, world);
+                max = Vector2.Max(max, world);
+            }
+
+            return new Bounds((min + max) * 0.5f,
+                              max - min + new Vector2(cellSize, cellSize));
         }
 
         List<Vector2Int> FloodFill(Vector2Int from, char marker)

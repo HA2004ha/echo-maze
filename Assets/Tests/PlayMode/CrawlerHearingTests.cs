@@ -8,9 +8,10 @@ using UnityEngine.TestTools;
 namespace EchoMaze.Tests.PlayMode
 {
     /// <summary>
-    /// Week 2's hearing stub: a Crawler walks towards any noise whose hearing radius H = rho * R(L) reaches
-    /// it, and towards nothing else. The rule is the one the GDD's table gives, and it is the same R(L) the
-    /// wave is drawn with, so "louder reaches further" is one number for both seeing and being heard.
+    /// The hearing contract after `NoiseBoard`: a Crawler hears a noise when its attenuated radius reaches
+    /// it, fills suspicion from that event, and follows it. The rule is the one the GDD's table gives, and
+    /// it is the same R(L) the wave is drawn with, so "louder reaches further" is one number for both seeing
+    /// and being heard.
     /// </summary>
     public class CrawlerHearingTests : BlockoutRig
     {

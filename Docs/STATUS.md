@@ -1,7 +1,7 @@
 # Status — where the game is, and what is next
 
-**Last updated:** 2026-11-13
-**Current milestone:** **M1 — a complete playable shape** (menu → ten chapters → victory)
+**Last updated:** 2026-11-26
+**Current milestone:** **M1 — a complete playable shape** (menu → ten chapters → victory) plus **three trials** (rooms, holdout, resonance)
 **Next milestone:** **M2 — the hunt and the rest of the maze language** (NoiseBoard, suspicion, Listen mode, the hollow hearing rule in a shared listener, the memory trace, sanctuary give-up, Spike, Sound Absorber, fear, noise zones)
 
 This file is the short answer to "how far did we get". [PLAN.md](PLAN.md) is the schedule and the
@@ -16,6 +16,7 @@ work it describes. The GDD is [../GDD.md](../GDD.md) (the PDF snapshot is
 
 ```
 Boot (menu) ──begin──▶ chapters page ──▶ I the maze ──▶ II the corridor ──▶ … ──▶ X the sump
+    │        └──trials──▶ T1 quarters ─▶ T2 vigil ─▶ T3 bell room                    │
     │                                                                              │
     └─ tune your voice                                                   victory panel ──▶ Boot
        (device picker)     every room is a text file; the scene that plays it is generated
@@ -35,7 +36,7 @@ chapter.
 |---|---|---|
 | **M0 — skeleton** | project opens, one arc, the GDD/plan/tuning documents are the source of truth | **done** (2026-10-25, `v0.1-sandbox`) |
 | **M1 — complete shape** | menu, calibration, one real level, death/retry, checkpoint, pause, victory, Linux build | **done for the scope in this file** (2026-10-29) |
-| **M2 — the hunt** | one noise stream, suspicion, Listen mode, hollow, memory trace, doors that hold against hearing, the corridor's loop | next |
+| **M2 — the hunt** | one noise stream, suspicion, Listen mode, hollow, memory trace, doors that hold against hearing, the corridor's loop | **done for the code half 2026-11-26** (NoiseBoard, NoiseHearing, EnemyBrain, Listen ripples, noise zones, sanctuary give-up, corridor loop); the human readability pass is still open |
 | **M3 — delivery** | full audio, the Absorber and level 3, balancing sessions, fresh-clone check, demo recording | later |
 
 ---
@@ -202,8 +203,8 @@ chapter.
   out-of-range sample, every loop joins without a step, the theme is long enough to be music, and the echo
   grows louder and falls in pitch with the shout.
 - **Not verified:** batch mode has no audio device, so whether the palette *sounds* right is still a person
-  with headphones. `Alert` and `GiveUp` are written and in the enum but not yet called: the Crawler's
-  week-2 investigate stub has no transition to hang them on.
+  with headphones. `Alert` and `GiveUp` are now called by `EnemyBrain`'s Chase and Lost transitions; the
+  sound itself still needs the same human listen.
 
 ### The victory emote (2026-11-12)
 
@@ -236,12 +237,12 @@ chapter.
 
 These are deliberately listed so the next stage does not mistake a built room for a finished system:
 
-- **`NoiseBoard` is not built yet.** Noise is still reported directly to the director; there is no single
-  stream every listener subscribes to, and no `HeardBy` pure function yet. Walls, closed doors and noise
-  zones do not attenuate hearing.
-- **No suspicion meter and no `EnemyBrain`.** The Crawler in `Level02_Corridor` still uses the week-2
-  proximity/hunt stub (`Investigate` = walk to the noise, `huntSeconds` deadline, then give up). It is in
-  the playable run — chapter II, `Level02_Corridor` — on that stub.
+- **`NoiseBoard` and `NoiseHearing` are built.** Every sound is a `NoiseEvent`; walls, closed doors and
+  hollows attenuate the radius, and the rule has a noise-zone factor. The missing part is the noise-zone
+  *volume* that would place that factor in a room and mask the player's own hearing in Listen mode.
+- **The suspicion meter and `EnemyBrain` are built.** Patrol / Curious / Investigate / Chase / Lost with
+  the GDD's thresholds, an alert freeze + cue on Chase, and a give-up cue on Lost. The Crawler uses it;
+  the week-2 straight-line stub is gone.
 - **Hollows and wall memory are built.** `Hollow` is a safe spot (hearing × `hollowHearingMultiplier` =
   0.15 for quiet sounds, breaks above `hollowBreaksAbove` = 0.25 loudness, ignored by an enemy already
   chasing) with "You are hidden" / "You are exposed" HUD notices. `WallMemory` remembers every wall the
@@ -330,24 +331,71 @@ being called a capture-timing miss.
 
 ## M2 — the next stage, in order
 
-1. **One noise stream.** `NoiseBoard` + `HeardBy(distance, loudness, walls, closed doors, noise zones,
-   hollows)` as a pure, heavily tested rule. Route the player's ping, footstep, bump, glass and door noises
-   through it. The door and sanctuary already have seams to hang this on.
-2. **Suspicion and the Crawler.** `EnemyBrain` with Dormant / Patrol / Curious / Investigate / Chase / Lost,
-   seeded pauses, alert freeze and give-up cue. Remove the week-2 stub.
-3. **Silence as a move.** Listen mode (`Ctrl`) with warm enemy ripples that vanish when an enemy stands
-   still, and cool landmark ripples.
-4. **A hiding place.** Hollow hearing multiplier and the "chase breaks cover" rule; sanctuary threshold
-   behaviour for enemies.
-5. **Memory trace.** Walls only, 10–15 s, suppressed in noise zones.
-6. **Chapter two, properly.** The corridor gets its loop, hollow, doors and wake trigger, then joins
-   `GameFlow.chapterScenes`; the victory panel then reports two rooms instead of one.
+1. **One noise stream.** **Done 2026-11-26:** `NoiseBoard` + `NoiseHearing` are live and every source
+   carries a `NoiseKind`. The remaining seam is the noise-zone volume for Listen mode.
+2. **Suspicion and the Crawler.** **Done 2026-11-26:** `EnemyBrain` with Patrol / Curious / Investigate /
+   Chase / Lost, an alert freeze and the give-up cue. The week-2 hearing stub is gone.
+3. **Silence as a move.** **Done 2026-11-26:** Listen mode with warm moving-enemy ripples, cool landmark
+   ripples and noise-zone masking.
+4. **A hiding place.** **Done 2026-11-26:** hollow hearing multiplier / chase break, and the sanctuary
+   threshold give-up.
+5. **Memory trace.** Walls only, 10–15 s, suppressed in noise zones. Still next (the wave-hit trace is
+   deliberately not being added; the user asked for the touch memory only).
+6. **Chapter two, properly.** **Done 2026-11-26:** `Level02_Corridor.txt` has the loop, hollow, doors,
+   sanctuary and noise zone; the hand-built blockout is retired to history.
 7. **Readability session** with three people who have never seen the game, on Linux, with headphones and a
    microphone. This is the go/no-go that the code cannot answer.
 
 **Definition of done for M2:** a new player starts at `Boot`, picks their own input, finishes the maze,
 then survives the corridor's first hunt by breaking line of hearing and hiding — and the run ends in the
 victory panel with two rooms on it.
+
+---
+
+## 2026-11-26 — the trials, the pause pass, and the admin pack
+
+- **The pause is a pause.** `LevelSession` no longer counts paused time, `Player` stops reading E and the
+  aim while `Time.timeScale` is zero, and `ChapterOpening` waits rather than speaking behind the panel.
+  The pause page hides the HUD, restores the OS pointer, and switches the world reticle off.
+- **A re-touch refreshes the wall memory.** `WallMemory` now bumps its version on every merge, so
+  `WallMemoryView` extends the six-second lifetime from the latest touch, not the first one.
+- **The summary counts the run, not the catalogue.** `GameFlow.RunRooms` is incremented on every completed
+  room, so a run entered at chapter V reports six rooms, not ten.
+- **The trials page.** `TrialCatalog` has three entries; the menu's `trials` button opens `TrialsPanel`.
+  Story and trials have separate progress prefixes (`echo.story.*` / `echo.trial.*`). Finishing a trial
+  opens its atlas, then the trial summary, and the button returns to the trials page.
+- **Three archetypes in the same ASCII pipeline.** `A–Z` (free letters) name a room and make
+  `RoomDirector` frame it; `V` is a valve, `L` a locked door; `Z` is a holdout ring; `R` is a resonance
+  plate. The maps are `Trial01_Quarters.txt`, `Trial02_Vigil.txt`, `Trial03_BellRoom.txt`.
+- **The admin pack.** `Docs/LEVELS/README.md` links one page per room, in English and Persian;
+  `AUTHORING.md` is the rules and `TEMPLATE.md` is the blank page. `LevelDocsTests` and
+  `TrialLevelTests` keep the pages and the maps in step.
+- **Verified:** the EditMode suite is **235 / 235** green and the PlayMode suite is **97 / 97** green
+  (2026-11-26, after `Build Everything` generated all thirteen level scenes and the three trial scenes).
+
+### 2026-11-26 — the noise stream and the suspicion meter (M2, first half)
+
+- **`NoiseBoard` is in the build.** Every sound is a `NoiseEvent` with position, loudness and a
+  `NoiseKind`; `EchoDirector.ReportNoise` emits it and keeps the old `NoiseEmitted` seam for the debug
+  window and the existing tests. `NoiseHearing` is the pure rule: `H = ρ · R(L)`, then one attenuation
+  factor per wall, a stronger one per closed door, a noise-zone factor and the hollow multiplier.
+  The line cast ignores the listener's own body, other creatures and anything that is not an
+  `EchoSurface`, so a creature does not hear its own collider as a wall.
+- **`EnemyBrain` is in the build.** Suspicion fills from perceived loudness, drains over time, and maps
+  to Patrol / Curious / Investigate / Chase / Lost at the GDD's 0.3 / 0.6 / 1.0 thresholds. A shout is a
+  clear event even at the edge of its reach; a footstep is a tick on the meter, not a hunt.
+- **The Crawler uses it.** Investigate walks to the last place the sound was heard; Chase runs at the
+  body only while the body is in clear air, otherwise at the last heard point. Entering Chase freezes
+  for `enemyAlertFreezeSeconds` and plays `Alert`; giving up plays `GiveUp`. A closed door, a wall and a
+  hollow now change what the creature can hear.
+- **Listen mode is built.** Hold `Ctrl`: the player moves at `listenSpeed`, cannot emit a wave, and sees
+  warm enemy ripples (moving enemies only, brighter with suspicion) and cool landmark ripples (exits and
+  sanctuaries). A `NoiseZone` masks both, and its own volume also attenuates hearing through it.
+- **Sanctuary give-up is built.** An enemy that is hunting when the player reaches a sanctuary resets to
+  Patrol and plays `GiveUp`; noise made inside a sanctuary is not a lure.
+- **The corridor is a grid level now.** `Level02_Corridor.txt` is a 21 × 13 loop with two doors, a
+  sanctuary, a hollow, glass, a noise zone and a patrolling Crawler. The hand-built blockout is retained
+  only as history in `Level02SceneSetup`; `GameBootstrap` builds the grid scene.
 
 ---
 

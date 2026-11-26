@@ -227,6 +227,30 @@ namespace EchoMaze.Tests
         }
 
         [Test]
+        public void AGeneratedMenuScene_HasExactlyOneTrialsPage()
+        {
+            Assert.AreEqual(1, Count<TrialsPanel>(),
+                            "the bootstrap adds a trials page every time it runs instead of finding the one " +
+                            "already in the scene");
+
+            TrialsPanel panel = Single<TrialsPanel>(out GameObject root);
+            Assert.IsNotNull(panel, "the menu scene has no trials page, so TRIALS opens nothing");
+            Assert.AreEqual("Trials", root.name);
+            Assert.IsFalse(root.activeSelf, "the trials page ships unfolded over the menu");
+
+            var so = new SerializedObject(panel);
+            Assert.IsNotNull(so.FindProperty("group").objectReferenceValue);
+            Assert.AreEqual(TrialCatalog.Count, so.FindProperty("trialButtons").arraySize,
+                            "the trials page is not one row per trial");
+            Assert.IsInstanceOf<Button>(Reference(panel, "playButton"));
+            Assert.IsInstanceOf<Button>(Reference(panel, "backButton"));
+
+            MainMenu menu = Single<MainMenu>(out _);
+            Assert.IsInstanceOf<Button>(Reference(menu, "trialsButton"));
+            Assert.AreSame(panel, Reference(menu, "trialsPanel"));
+        }
+
+        [Test]
         public void AGeneratedMenuScene_HasExactlyOneGuidePage()
         {
             // The same failure the calibration page had: the bootstrap runs once per rebuild, so a guide

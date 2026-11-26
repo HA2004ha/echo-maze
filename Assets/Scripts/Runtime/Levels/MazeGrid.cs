@@ -21,6 +21,8 @@ namespace EchoMaze.Levels
         public const char Spawn = 'P';
         public const char Exit = 'E';
         public const char Door = 'D';
+        /// <summary>A door the player cannot open by hand. A valve, a plate or a holdout timer opens it.</summary>
+        public const char LockedDoor = 'L';
         public const char Sanctuary = 'S';
         public const char Glass = 'G';
         public const char Pillar = 'o';
@@ -34,6 +36,18 @@ namespace EchoMaze.Levels
 
         /// <summary>A hollow: a pocket of dead air that hides a quiet player. Floor with a field on it.</summary>
         public const char Hollow = 'h';
+
+        /// <summary>A sound plate: an echo switch. Floor with a <c>ResonancePlate</c> on it.</summary>
+        public const char ResonancePlate = 'R';
+
+        /// <summary>A holdout ring: the area the player must stay inside while the count runs down.</summary>
+        public const char HoldoutZone = 'Z';
+
+        /// <summary>A volume of close air: hearing through it is attenuated and Listen mode is masked.</summary>
+        public const char NoiseZone = 'N';
+
+        /// <summary>A valve: an interactable that opens the room's doors.</summary>
+        public const char Valve = 'V';
 
         /// <summary>A comment line, so the file can carry its own legend.</summary>
         public const char Comment = ';';
@@ -133,6 +147,7 @@ namespace EchoMaze.Levels
                 case Spawn:
                 case Exit:
                 case Door:
+                case LockedDoor:
                 case Sanctuary:
                 case Glass:
                 case Pillar:
@@ -140,11 +155,26 @@ namespace EchoMaze.Levels
                 case Crawler:
                 case Patrol:
                 case Hollow:
+                case ResonancePlate:
+                case HoldoutZone:
+                case NoiseZone:
+                case Valve:
                     return true;
                 default:
-                    return false;
+                    // A-Z that is not one of the reserved markers is a room seed: a floor cell that also
+                    // carries the name of the room it belongs to. The wave and the body see floor.
+                    return IsRoomSeed(c);
             }
         }
+
+        /// <summary>
+        /// True for the letters a map may use to name a room. The reserved capitals are markers that already
+        /// mean something else; everything else is available, which gives a level up to eighteen rooms.
+        /// </summary>
+        public static bool IsRoomSeed(char c) =>
+            c >= 'A' && c <= 'Z' &&
+            c != Crawler && c != Door && c != LockedDoor && c != Exit && c != Glass && c != Spawn &&
+            c != Sanctuary && c != ResonancePlate && c != HoldoutZone && c != NoiseZone && c != Valve;
 
         public char CharAt(int x, int y)
         {
@@ -164,7 +194,8 @@ namespace EchoMaze.Levels
         public bool BlocksMovement(int x, int y, bool doorsOpen)
         {
             char c = CharAt(x, y);
-            return c == Wall || c == Pillar || c == Box || (c == Door && !doorsOpen);
+            return c == Wall || c == Pillar || c == Box ||
+                   ((c == Door || c == LockedDoor) && !doorsOpen);
         }
 
         /// <summary>Centred on the origin, so the whole map is one coordinate system with the player spawn.</summary>

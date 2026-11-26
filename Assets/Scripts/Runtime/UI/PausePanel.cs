@@ -29,8 +29,17 @@ namespace EchoMaze.UI
         [SerializeField] Button quitButton;
         [SerializeField] Text chapterLabel;
 
+        Canvas hudCanvas;
+        AimCursor aimCursor;
+
         void Awake()
         {
+            // The world reticle is drawn by AimCursor and the OS cursor is hidden while it is on. A
+            // pause page is a page, not a room: it needs a pointer the player can see and click.
+            aimCursor = FindFirstObjectByType<AimCursor>();
+            GameObject hud = GameObject.Find("HUD");
+            hudCanvas = hud != null ? hud.GetComponent<Canvas>() : null;
+
             if (session != null)
             {
                 session.PauseToggled += OnPauseToggled;
@@ -88,6 +97,22 @@ namespace EchoMaze.UI
             if (visible && chapterLabel != null && session != null)
             {
                 chapterLabel.text = session.ChapterTitle;
+            }
+
+            // The HUD and the world reticle belong to the room, not to the page over it.
+            if (hudCanvas != null)
+            {
+                hudCanvas.enabled = !visible;
+            }
+
+            if (aimCursor != null)
+            {
+                aimCursor.enabled = !visible;
+            }
+
+            if (visible)
+            {
+                Cursor.visible = true;
             }
 
             if (fade != null)

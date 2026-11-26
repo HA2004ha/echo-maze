@@ -7,7 +7,7 @@ namespace EchoMaze.UI
 {
     /// <summary>
     /// The field guide: the page that answers "how do I play this" without anybody reading a document
-    /// first. Six cards, one per subject, stepped through with two buttons or the arrow keys.
+    /// first. Eight cards, one per subject, stepped through with two buttons or the arrow keys.
     ///
     /// The words are <see cref="GuidePages"/> and this class only moves pixels, the same split the
     /// calibration page keeps: what a page says and what fits on it are both provable without a canvas.

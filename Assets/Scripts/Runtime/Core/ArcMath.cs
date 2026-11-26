@@ -19,10 +19,9 @@ namespace EchoMaze.Core
         }
 
         /// <summary>
-        /// How far a noise carries: the GDD's H = rho * R(L), i.e. the same loudness that sets the visible
-        /// reach also sets the radius an enemy can hear it from, scaled by one knob. Walls, closed doors,
-        /// noise zones and the per-enemy hearing factor are week 3 (NoiseBoard + HeardBy); this straight
-        /// line is what the week 2 Crawler stub reacts to, kept here so it can be tested without a scene.
+        /// How far a noise carries in open air: the GDD's H = rho * R(L), i.e. the same loudness that sets
+        /// the visible reach also sets the radius an enemy can hear it from. Walls, closed doors, noise
+        /// zones and hollows are applied by <see cref="NoiseHearing"/>; this is the number it starts from.
         /// </summary>
         public static float HearingRadius(float loudness, EchoTuningProfile profile) =>
             profile.rho * PingRadius(loudness, profile);

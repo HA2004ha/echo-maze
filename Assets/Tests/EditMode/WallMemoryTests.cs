@@ -123,13 +123,16 @@ namespace EchoMaze.Tests
         }
 
         [Test]
-        public void AChange_BumpsTheVersion_AndANoOpDoesNot()
+        public void AReTouch_BumpsTheVersionEvenWhenTheSpanDoesNotGrow()
         {
+            // The version is the renderer's cue to rebuild. A re-touch on the same span is still a
+            // change: it moves the birth time the six-second fade counts from.
             var memory = new WallMemory(4, Merge);
             memory.Add(new Vector2(0, 0), new Vector2(1, 0));
             int version = memory.Version;
             memory.Add(new Vector2(0.2f, 0), new Vector2(0.8f, 0));
-            Assert.AreEqual(version, memory.Version);
+            Assert.Greater(memory.Version, version);
+            version = memory.Version;
             memory.Add(new Vector2(0.5f, 0), new Vector2(1.5f, 0));
             Assert.Greater(memory.Version, version);
         }

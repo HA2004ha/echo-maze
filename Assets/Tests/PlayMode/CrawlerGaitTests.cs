@@ -21,6 +21,8 @@ namespace EchoMaze.Tests.PlayMode
         public void BuildCrawler()
         {
             steps.Clear();
+            profile.enemyAlertFreezeSeconds = 0f;
+            profile.suspicionDrainPerSecond = 0f;
 
             // Long legs, so the first leg (10 m) is still being walked when the test ends and no waypoint
             // pause cuts into the rhythm. Four metres from the rig player, so contact cannot end the run.
@@ -79,10 +81,11 @@ namespace EchoMaze.Tests.PlayMode
         public IEnumerator AHunt_IsFasterThanThePatrolButSlowerThanThePlayer_AndStepsFaster()
         {
             // 5 m straight up: just inside a shout's 5.2 m hearing radius, and far enough that the 2 m/s walk
-            // (about 2.4 s) is still going when the measurement ends. Reported before the first physics step,
-            // so every step measured is a hunting one.
+            // (about 2.4 s) is still going when the measurement ends. Two shouts fill the suspicion meter
+            // from Investigate to Chase; the first is the alert, the second is the run.
             director.ReportNoise(crawler.Position + Vector2.up * 5f, 1f);
-            Assert.IsTrue(crawler.IsHunting);
+            director.ReportNoise(crawler.Position + Vector2.up * 5f, 1f);
+            Assert.IsTrue(crawler.IsChasing);
 
             // Between the third step (1.5 s) and the fourth (2.25 s).
             yield return WaitFromFirstStep(1.6f);

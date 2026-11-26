@@ -83,6 +83,8 @@ namespace EchoMaze.Data
         [Range(0.1f, 8f)] public float silentSpeed = 1f;
         [Tooltip("Seconds between footsteps while walking normally. Silent step emits none.")]
         [Range(0.1f, 3f)] public float footstepInterval = 0.55f;
+        [Tooltip("Walk speed while Listen mode is held. Slow enough that learning a patrol has a cost.")]
+        [Range(0.1f, 4f)] public float listenSpeed = 1f;
         [Tooltip("Loudness of one footstep. GDD calls walking normally a small, short range noise; through H = rho * R(L) this maps to a couple of metres.")]
         [Range(0f, 1f)] public float footstepLoudness = 0.12f;
         [Tooltip("Loudness of a wall bump. Very low: careless walking has a cost, but a bump is not a shout.")]
@@ -91,6 +93,36 @@ namespace EchoMaze.Data
         [Header("Hearing")]
         [Tooltip("rho = enemy hearing radius / visible echo reach at the same loudness. The tuning knob from the GDD: too high and pinging is never worth it, too low and there is no tension.")]
         [Range(0.05f, 3f)] public float rho = 0.8f;
+        [Tooltip("Multiplier on hearing radius per wall the line passes through. 0.55 means the second wall is already a whisper.")]
+        [Range(0.05f, 1f)] public float hearingWallAttenuation = 0.55f;
+        [Tooltip("Multiplier per closed door on the line. Smaller than a wall: a door is meant to be the good answer.")]
+        [Range(0.05f, 1f)] public float hearingDoorAttenuation = 0.3f;
+        [Tooltip("Multiplier while the listener stands in a noise zone. The zone's own noisiness masks the room.")]
+        [Range(0.05f, 1f)] public float hearingNoiseZoneAttenuation = 0.3f;
+        [Tooltip("Suspicion added per unit of perceived loudness. A full shout heard close is roughly one bar.")]
+        [Range(0.05f, 3f)] public float suspicionGainPerLoudness = 1f;
+        [Tooltip("Suspicion lost per second with no fresh noise.")]
+        [Range(0.01f, 2f)] public float suspicionDrainPerSecond = 0.25f;
+        [Range(0f, 1f)] public float suspicionCurious = 0.3f;
+        [Range(0f, 1f)] public float suspicionInvestigate = 0.6f;
+        [Range(0f, 1f)] public float suspicionChase = 1f;
+        [Tooltip("Seconds without hearing anything before an investigating or chasing enemy gives up.")]
+        [Range(1f, 20f)] public float enemyLostSeconds = 5f;
+        [Tooltip("Freeze on entering Chase: the alert telegraph the player needs before a one-hit death.")]
+        [Range(0f, 2f)] public float enemyAlertFreezeSeconds = 0.5f;
+        [Header("Listen mode")]
+        [Tooltip("How far a listening player can perceive an enemy or a landmark ripple.")]
+        [Range(1f, 12f)] public float listenRadius = 4f;
+        [Tooltip("Seconds between visible listening ripples. Fast enough to read motion, slow enough not to be noise.")]
+        [Range(0.1f, 2f)] public float listenPulseInterval = 0.45f;
+        [Tooltip("Radius of one enemy ripple before suspicion is added.")]
+        [Range(0.2f, 5f)] public float listenEnemyRadius = 1.2f;
+        [Tooltip("Radius of one landmark ripple.")]
+        [Range(0.2f, 5f)] public float listenLandmarkRadius = 1.1f;
+        [Tooltip("Seconds a listening ripple stays on screen.")]
+        [Range(0.1f, 3f)] public float listenRippleSeconds = 0.8f;
+        [Range(0f, 1f)] public float listenEnemyAlpha = 0.35f;
+        [Range(0f, 1f)] public float listenLandmarkAlpha = 0.25f;
 
         [Header("Crawler gait")]
         [Tooltip("Crawler speed while patrolling, as a fraction of walk speed (0.4 = 1 m/s). Slow and heavy: the patrol is meant to be heard coming long before it arrives. Never above the chase multiplier.")]
@@ -312,6 +344,24 @@ namespace EchoMaze.Data
             calibrationMinOpenRms = Mathf.Max(0.001f, calibrationMinOpenRms);
             calibrationMaxOpenRms = Mathf.Max(calibrationMinOpenRms, calibrationMaxOpenRms);
             rho = Mathf.Max(0.05f, rho);
+            hearingWallAttenuation = Mathf.Clamp(hearingWallAttenuation, 0.05f, 1f);
+            hearingDoorAttenuation = Mathf.Clamp(hearingDoorAttenuation, 0.05f, 1f);
+            hearingNoiseZoneAttenuation = Mathf.Clamp(hearingNoiseZoneAttenuation, 0.05f, 1f);
+            suspicionGainPerLoudness = Mathf.Clamp(suspicionGainPerLoudness, 0.05f, 3f);
+            suspicionDrainPerSecond = Mathf.Clamp(suspicionDrainPerSecond, 0.01f, 2f);
+            suspicionCurious = Mathf.Clamp(suspicionCurious, 0f, 1f);
+            suspicionInvestigate = Mathf.Clamp(suspicionInvestigate, suspicionCurious, 1f);
+            suspicionChase = Mathf.Clamp(suspicionChase, suspicionInvestigate, 1f);
+            enemyLostSeconds = Mathf.Clamp(enemyLostSeconds, 1f, 20f);
+            enemyAlertFreezeSeconds = Mathf.Clamp(enemyAlertFreezeSeconds, 0f, 2f);
+            listenSpeed = Mathf.Clamp(listenSpeed, 0.1f, walkSpeed);
+            listenRadius = Mathf.Clamp(listenRadius, 1f, 12f);
+            listenPulseInterval = Mathf.Clamp(listenPulseInterval, 0.1f, 2f);
+            listenEnemyRadius = Mathf.Clamp(listenEnemyRadius, 0.2f, 5f);
+            listenLandmarkRadius = Mathf.Clamp(listenLandmarkRadius, 0.2f, 5f);
+            listenRippleSeconds = Mathf.Clamp(listenRippleSeconds, 0.1f, 3f);
+            listenEnemyAlpha = Mathf.Clamp01(listenEnemyAlpha);
+            listenLandmarkAlpha = Mathf.Clamp01(listenLandmarkAlpha);
             // TUNING.md rule 5: strictly slower than the player's walk even on a hunt, and never faster on
             // patrol than on a hunt, or "it heard me" would read as the creature slowing down.
             crawlerChaseSpeedMultiplier = Mathf.Clamp(crawlerChaseSpeedMultiplier, 0.1f, 0.95f);
@@ -334,6 +384,33 @@ namespace EchoMaze.Data
             {
                 alphaCurve = new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(1f, 0f));
             }
+        }
+
+        /// <summary>
+        /// Fills the fields added after the first tuning asset was saved. Unity leaves a new serialized
+        /// field at its type default on an old asset, and a zero hearing attenuation would make every
+        /// sound inaudible in the player while the EditMode defaults still looked correct.
+        /// </summary>
+        public void RepairLegacyDefaults()
+        {
+            if (hearingWallAttenuation <= 0f) hearingWallAttenuation = 0.55f;
+            if (hearingDoorAttenuation <= 0f) hearingDoorAttenuation = 0.3f;
+            if (hearingNoiseZoneAttenuation <= 0f) hearingNoiseZoneAttenuation = 0.3f;
+            if (suspicionGainPerLoudness <= 0f) suspicionGainPerLoudness = 1f;
+            if (suspicionDrainPerSecond <= 0f) suspicionDrainPerSecond = 0.25f;
+            if (suspicionCurious <= 0f) suspicionCurious = 0.3f;
+            if (suspicionInvestigate <= suspicionCurious) suspicionInvestigate = 0.6f;
+            if (suspicionChase <= suspicionInvestigate) suspicionChase = 1f;
+            if (enemyLostSeconds <= 0f) enemyLostSeconds = 5f;
+            if (enemyAlertFreezeSeconds <= 0f) enemyAlertFreezeSeconds = 0.5f;
+            if (listenSpeed <= 0f) listenSpeed = 1f;
+            if (listenRadius <= 0f) listenRadius = 4f;
+            if (listenPulseInterval <= 0f) listenPulseInterval = 0.45f;
+            if (listenEnemyRadius <= 0f) listenEnemyRadius = 1.2f;
+            if (listenLandmarkRadius <= 0f) listenLandmarkRadius = 1.1f;
+            if (listenRippleSeconds <= 0f) listenRippleSeconds = 0.8f;
+            if (listenEnemyAlpha <= 0f) listenEnemyAlpha = 0.35f;
+            if (listenLandmarkAlpha <= 0f) listenLandmarkAlpha = 0.25f;
         }
 
         public float ConeHalfRad => coneHalfAngleDeg * Mathf.Deg2Rad;

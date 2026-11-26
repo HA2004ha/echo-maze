@@ -63,12 +63,22 @@ namespace EchoMaze.Gameplay
             }
 
             nextNoiseAt = Time.time + interval;
-            director.ReportNoise(position, profile.noisyFloorLoudness);
+            director.ReportNoise(position, profile.noisyFloorLoudness, NoiseKind.GlassStep);
             SoundBoard.PlayAt(SoundId.GlassStep, position, 0.55f);
             Noised?.Invoke();
         }
 
         /// <summary>True while the player is standing on it, for the HUD and for tests.</summary>
         public bool Contains(Vector2 position) => inside;
+
+        /// <summary>
+        /// A retry rebuilds the room, so the glass stops remembering a step that belonged to the run
+        /// that just ended. Without this the next step after a death can be silent for up to an interval.
+        /// </summary>
+        public void ResetRun()
+        {
+            inside = false;
+            nextNoiseAt = 0f;
+        }
     }
 }

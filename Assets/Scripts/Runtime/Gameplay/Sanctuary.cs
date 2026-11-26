@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using EchoMaze.Audio;
 using UnityEngine;
 
@@ -15,6 +16,8 @@ namespace EchoMaze.Gameplay
     [DisallowMultipleComponent]
     public sealed class Sanctuary : MonoBehaviour
     {
+        static readonly List<Sanctuary> Active = new List<Sanctuary>();
+
         Player player;
         LevelSession session;
         Bounds area;
@@ -22,11 +25,29 @@ namespace EchoMaze.Gameplay
 
         public Bounds Area => area;
 
+        void OnEnable() => Active.Add(this);
+
+        void OnDisable() => Active.Remove(this);
+
         public void Build(Player watched, LevelSession owningSession, Vector2 centre, Vector2 size)
         {
             player = watched;
             session = owningSession;
             area = new Bounds(centre, size);
+        }
+
+        /// <summary>True when a player is standing in any sanctuary: enemies give up at the threshold.</summary>
+        public static bool AnyContains(Vector2 position)
+        {
+            for (int i = 0; i < Active.Count; i++)
+            {
+                if (Active[i] != null && Active[i].area.Contains(position))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         void Update()

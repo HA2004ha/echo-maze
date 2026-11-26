@@ -38,6 +38,22 @@ namespace EchoMaze.Gameplay
         /// <summary>True while Shift is held: the silent step, which is the only cheap move the game offers.</summary>
         public bool IsQuiet { get; private set; }
 
+        /// <summary>True while Ctrl is held: slow movement, no wave, and the world's sounds become ripples.</summary>
+        public bool IsListening { get; private set; }
+
+        /// <summary>
+        /// Sets Listen mode without a keyboard. The normal path is `Update`; this is also the seam the
+        /// PlayMode rig uses to exercise the ripple field without pretending to hold Ctrl.
+        /// </summary>
+        public void SetListening(bool value)
+        {
+            IsListening = value;
+            if (director != null)
+            {
+                director.Listening = value;
+            }
+        }
+
         /// <summary>
         /// Where the body is, on the physics clock rather than the transform's. The noise zones and the
         /// sanctuaries ask this instead of reading <c>transform.position</c> so that a query made from
@@ -140,7 +156,26 @@ namespace EchoMaze.Gameplay
                 return;
             }
 
-            IsQuiet = Keyboard.current != null && Keyboard.current.leftShiftKey.isPressed;
+            // Pause and victory stop the clock, but Update keeps running. Without this guard E would
+            // still open a door and the aim would still move under the pause panel.
+            if (Time.timeScale <= 0.0001f)
+            {
+                nearby = null;
+                lastInput = Vector2.zero;
+                IsListening = false;
+                if (director != null)
+                {
+                    director.Listening = false;
+                }
+
+                return;
+            }
+
+            Keyboard keyboard = Keyboard.current;
+            IsQuiet = keyboard != null && keyboard.leftShiftKey.isPressed;
+            IsListening = keyboard != null &&
+                          (keyboard.leftCtrlKey.isPressed || keyboard.rightCtrlKey.isPressed);
+            director.Listening = IsListening;
             UpdateAim();
             director.SetPose(transform.position, aimRad);
             UpdateEchoControls();
@@ -179,6 +214,11 @@ namespace EchoMaze.Gameplay
 
         void UpdateEchoControls()
         {
+            if (IsListening)
+            {
+                return;
+            }
+
             Keyboard keyboard = Keyboard.current;
             if (keyboard == null)
             {
@@ -273,7 +313,7 @@ namespace EchoMaze.Gameplay
             }
 
             nextStepTime = Time.time + profile.footstepInterval;
-            director.ReportNoise(Position, profile.footstepLoudness);
+            director.ReportNoise(Position, profile.footstepLoudness, NoiseKind.PlayerFootstep);
 
             // Quiet steps return before this line, so Shift is silent to the ear as well as to the director.
             SoundBoard.Play(SoundId.Footstep, 0.32f);
@@ -319,7 +359,7 @@ namespace EchoMaze.Gameplay
             }
 
             lastInput = input;
-            float speed = IsQuiet ? profile.silentSpeed : profile.walkSpeed;
+            float speed = IsListening ? profile.listenSpeed : IsQuiet ? profile.silentSpeed : profile.walkSpeed;
             body.linearVelocity = input.normalized * speed;
         }
 
@@ -345,7 +385,7 @@ namespace EchoMaze.Gameplay
             // bump is only a noise if there was real speed behind it.
             if (director != null && collision.relativeVelocity.sqrMagnitude > 0.25f)
             {
-                director.ReportNoise(contact.point, director.Profile.bumpLoudness);
+                director.ReportNoise(contact.point, director.Profile.bumpLoudness, NoiseKind.PlayerBump);
             }
         }
 
@@ -384,6 +424,12 @@ namespace EchoMaze.Gameplay
             }
 
             IsAlive = false;
+            IsListening = false;
+            if (director != null)
+            {
+                director.Listening = false;
+            }
+
             chargeStart = -1f;
             body.linearVelocity = Vector2.zero;
             Died?.Invoke();

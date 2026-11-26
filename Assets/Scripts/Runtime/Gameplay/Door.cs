@@ -58,6 +58,7 @@ namespace EchoMaze.Gameplay
         Player player;
         Collider2D leafCollider;
         bool startClosed = true;
+        bool isLocked;
 
         Transform hinge;
         SpriteRenderer leaf;
@@ -77,6 +78,25 @@ namespace EchoMaze.Gameplay
 
         public bool IsClosed { get; private set; }
 
+        /// <summary>True for a door only the room can open. It still has a prompt, and the prompt says so.</summary>
+        public bool IsLocked => isLocked;
+
+        /// <summary>
+        /// Opens or closes the leaf without a player interaction. Used by a valve, a resonance plate or a
+        /// holdout timer: the room can decide the door, and the same reveal and collider rules apply.
+        /// </summary>
+        public void SetOpen(bool open)
+        {
+            if (IsClosed == !open)
+            {
+                return;
+            }
+
+            IsClosed = !open;
+            ApplyBlocks();
+            Reveal();
+        }
+
         /// <summary>
         /// Set by whoever builds the door — the maze builder at runtime, or a test rig. The door owns all of
         /// its own geometry: a door cell is a door, so the leaf, its collider and the drawn leaf are created
@@ -88,12 +108,13 @@ namespace EchoMaze.Gameplay
         /// <param name="cellSize">The grid cell the door occupies, which is the width of the corridor and
         /// therefore the length of the leaf.</param>
         public void Build(EchoDirector owningDirector, Player owningPlayer, bool closedAtStart,
-                          Vector2 corridorDirection, float cellSize)
+                          Vector2 corridorDirection, float cellSize, bool locked = false)
         {
             director = owningDirector;
             player = owningPlayer;
             startClosed = closedAtStart;
             IsClosed = closedAtStart;
+            isLocked = locked;
 
             Vector2 intoCell = corridorDirection.sqrMagnitude > 1e-6f
                 ? corridorDirection.normalized
@@ -127,9 +148,9 @@ namespace EchoMaze.Gameplay
             }
         }
 
-        public string Prompt => IsClosed ? "E   OPEN THE DOOR" : "E   CLOSE THE DOOR";
+        public string Prompt => isLocked ? "E   LOCKED" : IsClosed ? "E   OPEN THE DOOR" : "E   CLOSE THE DOOR";
 
-        public bool CanInteract(Player player) => leafCollider != null;
+        public bool CanInteract(Player player) => leafCollider != null && !isLocked;
 
         public void Interact(Player player)
         {
@@ -146,7 +167,8 @@ namespace EchoMaze.Gameplay
             if (director != null && profile != null)
             {
                 Vector2 here = transform.position;
-                director.ReportNoise(here, IsClosed ? profile.doorCloseLoudness : profile.doorOpenLoudness);
+                director.ReportNoise(here, IsClosed ? profile.doorCloseLoudness : profile.doorOpenLoudness,
+                                     IsClosed ? NoiseKind.DoorClose : NoiseKind.DoorOpen);
             }
 
             // Heard from the doorway rather than from the player's head: which side of the room a door is

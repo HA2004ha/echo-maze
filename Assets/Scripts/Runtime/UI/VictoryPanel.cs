@@ -20,6 +20,8 @@ namespace EchoMaze.UI
         [SerializeField] UIPanelFade fade;
         [SerializeField] UITypewriter typewriter;
         [SerializeField] Text summaryLabel;
+        [SerializeField] Text headingLabel;
+        [SerializeField] Text menuLabel;
         [SerializeField] Button menuButton;
         [SerializeField] VictoryEmote emote;
 
@@ -27,7 +29,18 @@ namespace EchoMaze.UI
         {
             if (menuButton != null)
             {
-                menuButton.onClick.AddListener(() => GameFlow.Active?.ReturnToMenu());
+                menuButton.onClick.AddListener(() =>
+                {
+                    GameFlow flow = GameFlow.Active;
+                    if (flow != null && flow.IsTrialRun)
+                    {
+                        flow.ReturnToTrials();
+                    }
+                    else
+                    {
+                        flow?.ReturnToMenu();
+                    }
+                });
             }
 
             if (GameFlow.Active != null)
@@ -61,11 +74,22 @@ namespace EchoMaze.UI
         {
             GameFlow flow = GameFlow.Active;
             string text = null;
+            if (headingLabel != null && flow != null)
+            {
+                headingLabel.text = flow.IsTrialRun ? "TRIAL COMPLETE" : "YOU WERE NOT HEARD";
+            }
+
+            if (menuLabel != null && flow != null)
+            {
+                menuLabel.text = flow.IsTrialRun ? "back to trials" : "back to the menu";
+            }
+
             if (summaryLabel != null && flow != null)
             {
-                // The heading already says "YOU WERE NOT HEARD"; the summary is only the run's three numbers.
+                // The run's own room count, not the catalogue: a run that started at chapter five did not
+                // walk ten rooms. The heading already says what happened; this is only the numbers.
                 var builder = new StringBuilder();
-                builder.AppendLine(Count(flow.ChapterCount, "room") + ", " +
+                builder.AppendLine(Count(flow.RunRooms, "room") + ", " +
                                    Count(flow.TotalPings, "wave") + ", " +
                                    Count(flow.TotalDeaths, "time") + " heard");
                 builder.Append(FormatTime(flow.TotalSeconds));

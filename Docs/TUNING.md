@@ -147,6 +147,30 @@ The player said in Play "the wave just arrives, nothing comes back from the obje
 | `simulatedLoudness` | `0.7` | Constant loudness of `Simulated` mode; only has an effect when `EchoDirector.sourceMode` is `Simulated`, which is the **fallback** after a microphone fails to open. The scene default is `Microphone` | `0..1` | — | — |
 | `simulatedEventInterval` | `1.6` | Seconds between invented vocal events in `Simulated` mode, so the fallback still respects "one event, one ping" | `0.2..8` | — | — |
 
+## Noise and the suspicion meter (2026-11-26)
+
+`NoiseHearing` turns `H = ρ · R(L)` into the open-air reach and then multiplies it per wall, per closed
+door, per noise zone and by the hollow factor. The Crawler's `EnemyBrain` fills suspicion from the
+perceived loudness of a heard event, drains it at `suspicionDrainPerSecond`, and switches states at
+`suspicionCurious` / `suspicionInvestigate` / `suspicionChase`.
+
+| Field | Default | What it does | If too high | If too low |
+|---|---|---|---|---|
+| `hearingWallAttenuation` | `0.55` | Radius multiplier per wall on the line | A second wall makes the room silent | Walls do not matter |
+| `hearingDoorAttenuation` | `0.3` | Radius multiplier per closed door | A closed door is a wall of lead | The door teaches nothing |
+| `hearingNoiseZoneAttenuation` | `0.3` | Radius multiplier inside a noise zone | The zone is a free hiding place | The zone is only a loud floor |
+| `suspicionGainPerLoudness` | `1` | Meter added per unit of perceived loudness | One footstep is a chase | Shouting never matters |
+| `suspicionDrainPerSecond` | `0.25` | Meter lost per second with no sound | A hunt lasts forever | A chase ends before the player knows it began |
+| `suspicionCurious` | `0.3` | Curious threshold | The creature is always curious | It never notices a quiet sound |
+| `suspicionInvestigate` | `0.6` | Investigate threshold | Every noise starts a walk | Only a shout does |
+| `suspicionChase` | `1.0` | Chase threshold | Every heard ping is a chase | A chase is impossible |
+| `enemyLostSeconds` | `5` | No-sound window before Lost | The creature stalks an empty room | It gives up before the player can use the escape |
+| `enemyAlertFreezeSeconds` | `0.5` | Freeze on entering Chase | The player loses the telegraph window | The chase starts with no warning |
+
+There is one deliberate asymmetry: a noise whose own loudness is at least `0.5` is treated as at least
+`suspicionInvestigate` once it is heard. A shout is a statement; a footstep is a rumour. The second
+statement pushes the meter to Chase.
+
 ## `_Hdr` and Bloom
 
 The glow comes from two places: the `_Hdr` multiplier in the material `Assets/Art/Materials/Arc_Cyan.mat` (shader `Assets/Art/Shaders/EchoArc.shader`) and Bloom's `threshold` in `Assets/Settings/EchoVolumeProfile.asset`. For the cyan line to actually produce light you need:

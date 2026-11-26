@@ -117,13 +117,37 @@ namespace EchoMaze.UI
         void OnEnable()
         {
             Cursor.visible = false;
+            SetSpritesVisible(true);
         }
 
         void OnDisable()
         {
+            // Disabling the component stops Update, but a SpriteRenderer keeps its last frame on screen.
+            // The pause panel therefore needs the reticle's own children switched off as well as the
+            // driver, or the ring floats over the pause card.
+            SetSpritesVisible(false);
+
             // The restore is the point of putting it here rather than in Start: leaving play mode disables
             // components, and an unrepaired Cursor.visible strands the editor without a pointer.
             Cursor.visible = true;
+        }
+
+        void SetSpritesVisible(bool visible)
+        {
+            if (ringRenderer != null)
+            {
+                ringRenderer.enabled = visible;
+            }
+
+            if (dotRenderer != null)
+            {
+                dotRenderer.enabled = visible;
+            }
+
+            if (headRenderer != null)
+            {
+                headRenderer.enabled = visible;
+            }
         }
 
         void LateUpdate()

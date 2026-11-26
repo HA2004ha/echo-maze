@@ -35,6 +35,14 @@ namespace EchoMaze.Gameplay
                 return;
             }
 
+            // The opening is a line of story, not a notification: it must not arrive behind the pause
+            // panel or on the victory screen. Wait half a second after the player is back.
+            if (session != null && session.IsPaused)
+            {
+                speakAt = Time.unscaledTime + 0.5f;
+                return;
+            }
+
             speakAt = float.PositiveInfinity;
             if (session != null)
             {

@@ -1,0 +1,21 @@
+; Echo Maze — Trial 03 "The Bell Room" (resonance archetype).
+; One character per cell, 2.0 m per cell, the first grid row below is the TOP of the map.
+; The R cells are tuned plates. The first answers a shout, the second the F pulse,
+; the third any echo that reaches it. All three open the L door.
+;
+;   #  wall            .  floor           P  player spawn     E  exit
+;   R  resonance plate L  locked door     h  hollow
+;   o  pillar          b  box
+#################
+#.......E.......#
+########L########
+#...............#
+#.o...........b.#
+#.......R.......#
+#...............#
+#...............#
+#...R.......R...#
+#...............#
+#h..............#
+#.......P.......#
+#################

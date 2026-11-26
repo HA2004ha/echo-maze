@@ -37,6 +37,14 @@ namespace EchoMaze.EditorTools
                     BuildOne(chapter);
                 }
             }
+
+            foreach (ChapterStory trial in TrialCatalog.All)
+            {
+                if (trial.HasGrid)
+                {
+                    BuildOne(trial);
+                }
+            }
         }
 
         public static string ScenePathOf(ChapterStory chapter) =>
@@ -95,6 +103,7 @@ namespace EchoMaze.EditorTools
             SceneKit.SetReference(player, "director", director);
             SceneKit.SetReference(player, "marks", marks);
             SceneKit.EnsureAimCursor(playerObject);
+            SceneKit.EnsureListenField(player, director);
 
             var half = new Vector2(grid.Width * chapter.CellSize * 0.5f, grid.Height * chapter.CellSize * 0.5f);
             LevelSession session = LevelSceneKit.BuildChrome(director, player, half, chapter.CameraSize,
@@ -110,7 +119,8 @@ namespace EchoMaze.EditorTools
             // The rig's clamp is overwritten by the level from the grid it actually read; what is wired here
             // is the object, so the camera follows from the first frame rather than after the first ping.
             var rig = UnityEngine.Object.FindAnyObjectByType<PlayerCameraRig>();
-            SceneKit.EnsureMazeLevel(chapter.GridPath, chapter.CellSize, director, player, session, rig);
+            SceneKit.EnsureMazeLevel(chapter.GridPath, chapter.CellSize, director, player, session, rig,
+                                     chapter.GoalSeconds);
 
             PlaceCrawlers(grid, director, player);
             PlaceHollows(grid, player, session);

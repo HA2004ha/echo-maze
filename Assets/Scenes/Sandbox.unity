@@ -154,6 +154,7 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 960
   fieldRenderer: {fileID: 761958098}
+  noiseBoard: {fileID: 0}
 --- !u!4 &243327851
 Transform:
   m_ObjectHideFlags: 0
