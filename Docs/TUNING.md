@@ -159,6 +159,7 @@ perceived loudness of a heard event, drains it at `suspicionDrainPerSecond`, and
 | `hearingWallAttenuation` | `0.55` | Radius multiplier per wall on the line | A second wall makes the room silent | Walls do not matter |
 | `hearingDoorAttenuation` | `0.3` | Radius multiplier per closed door | A closed door is a wall of lead | The door teaches nothing |
 | `hearingNoiseZoneAttenuation` | `0.3` | Radius multiplier inside a noise zone | The zone is a free hiding place | The zone is only a loud floor |
+| `noiseZoneReachMultiplier` | `0.5` | A wave emitted inside a noise zone reaches half as far, and Listen mode is masked there | The zone is a blind pocket | The zone only affects enemies |
 | `suspicionGainPerLoudness` | `1` | Meter added per unit of perceived loudness | One footstep is a chase | Shouting never matters |
 | `suspicionDrainPerSecond` | `0.25` | Meter lost per second with no sound | A hunt lasts forever | A chase ends before the player knows it began |
 | `suspicionCurious` | `0.3` | Curious threshold | The creature is always curious | It never notices a quiet sound |

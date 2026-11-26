@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using EchoMaze.Audio;
 using EchoMaze.Data;
+using EchoMaze.Gameplay;
 using UnityEngine;
 
 namespace EchoMaze.Core
@@ -400,6 +401,11 @@ namespace EchoMaze.Core
             if (record == null)
             {
                 return;
+            }
+
+            if (NoiseZone.AnyContains(origin))
+            {
+                radius *= Mathf.Clamp01(profile.noiseZoneReachMultiplier);
             }
 
             // Clock, not Time.time: a ping emitted while the debug window holds the arcs still must be

@@ -62,7 +62,7 @@ The ladder, the map legend and the three-edit loop are in [LEVELS.md](LEVELS.md)
 ## 3. Week 5 — Absorber, level 3, delivery
 
 - [ ] Sound Absorber: rays return nothing, slow, strong hearing
-- [x] Noise zones: hearing × 0.3 and Listen mode masked (2026-11-26); reach × 0.5 and trace masking remain open
+- [x] Noise zones: reach × 0.5, hearing × 0.3 and Listen mode masked (2026-11-26); trace masking is not being added
 - [ ] The last room (`Level10_Sump`) finished: exit light, ending; Spike and Absorber remain unplaced in every chapter
 - [ ] Full audio pass (landmarks, enemy footsteps, alert/give-up, heartbeat, doors, UI, echo sound)
 - [ ] Bot sweeps over ρ for the report

@@ -76,6 +76,7 @@ MonoBehaviour:
   hearingWallAttenuation: 0.55
   hearingDoorAttenuation: 0.3
   hearingNoiseZoneAttenuation: 0.3
+  noiseZoneReachMultiplier: 0.5
   suspicionGainPerLoudness: 1
   suspicionDrainPerSecond: 0.25
   suspicionCurious: 0.3

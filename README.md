@@ -60,7 +60,7 @@ Controls that exist in this build, as the menu prints them:
 
 ```
 WASD move · mouse aim · Space shout (hold to charge) · F pulse
-Shift move silently · Q set down a lamp · E open a door / take the exit · Esc pause
+Shift move silently · Ctrl listen (ripples, no wave) · Q set down a lamp · E open a door / take the exit · Esc pause
 ```
 
 The **how to play** page on that menu is the same information as a guide rather than a document outside the

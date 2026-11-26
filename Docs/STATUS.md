@@ -390,7 +390,8 @@ victory panel with two rooms on it.
   hollow now change what the creature can hear.
 - **Listen mode is built.** Hold `Ctrl`: the player moves at `listenSpeed`, cannot emit a wave, and sees
   warm enemy ripples (moving enemies only, brighter with suspicion) and cool landmark ripples (exits and
-  sanctuaries). A `NoiseZone` masks both, and its own volume also attenuates hearing through it.
+  sanctuaries). A `NoiseZone` masks both, attenuates hearing through it, and halves the reach of a wave
+  emitted inside it.
 - **Sanctuary give-up is built.** An enemy that is hunting when the player reaches a sanctuary resets to
   Patrol and plays `GiveUp`; noise made inside a sanctuary is not a lure.
 - **The corridor is a grid level now.** `Level02_Corridor.txt` is a 21 × 13 loop with two doors, a

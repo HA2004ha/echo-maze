@@ -99,6 +99,8 @@ namespace EchoMaze.Data
         [Range(0.05f, 1f)] public float hearingDoorAttenuation = 0.3f;
         [Tooltip("Multiplier while the listener stands in a noise zone. The zone's own noisiness masks the room.")]
         [Range(0.05f, 1f)] public float hearingNoiseZoneAttenuation = 0.3f;
+        [Tooltip("Multiplier on a wave's reach when it is emitted inside a noise zone.")]
+        [Range(0.1f, 1f)] public float noiseZoneReachMultiplier = 0.5f;
         [Tooltip("Suspicion added per unit of perceived loudness. A full shout heard close is roughly one bar.")]
         [Range(0.05f, 3f)] public float suspicionGainPerLoudness = 1f;
         [Tooltip("Suspicion lost per second with no fresh noise.")]
@@ -347,6 +349,7 @@ namespace EchoMaze.Data
             hearingWallAttenuation = Mathf.Clamp(hearingWallAttenuation, 0.05f, 1f);
             hearingDoorAttenuation = Mathf.Clamp(hearingDoorAttenuation, 0.05f, 1f);
             hearingNoiseZoneAttenuation = Mathf.Clamp(hearingNoiseZoneAttenuation, 0.05f, 1f);
+            noiseZoneReachMultiplier = Mathf.Clamp(noiseZoneReachMultiplier, 0.1f, 1f);
             suspicionGainPerLoudness = Mathf.Clamp(suspicionGainPerLoudness, 0.05f, 3f);
             suspicionDrainPerSecond = Mathf.Clamp(suspicionDrainPerSecond, 0.01f, 2f);
             suspicionCurious = Mathf.Clamp(suspicionCurious, 0f, 1f);
@@ -396,6 +399,7 @@ namespace EchoMaze.Data
             if (hearingWallAttenuation <= 0f) hearingWallAttenuation = 0.55f;
             if (hearingDoorAttenuation <= 0f) hearingDoorAttenuation = 0.3f;
             if (hearingNoiseZoneAttenuation <= 0f) hearingNoiseZoneAttenuation = 0.3f;
+            if (noiseZoneReachMultiplier <= 0f) noiseZoneReachMultiplier = 0.5f;
             if (suspicionGainPerLoudness <= 0f) suspicionGainPerLoudness = 1f;
             if (suspicionDrainPerSecond <= 0f) suspicionDrainPerSecond = 0.25f;
             if (suspicionCurious <= 0f) suspicionCurious = 0.3f;
