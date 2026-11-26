@@ -15,8 +15,12 @@ namespace EchoMaze.Core
 
         readonly Vector3[] verts;
         readonly Color[] colors;
+        readonly int[] indices;
         int cursor;
         int lastUsed;
+        int lastIndexCount;
+
+        public int LastUploadedVertexCount { get; private set; }
 
         public QuadMeshBuffer(int capacity, string name)
         {
@@ -25,7 +29,7 @@ namespace EchoMaze.Core
             verts = new Vector3[vertCount];
             colors = new Color[vertCount];
             var uvs = new Vector2[vertCount];
-            var indices = new int[capacity * 6];
+            indices = new int[capacity * 6];
 
             for (int q = 0; q < capacity; q++)
             {
@@ -50,6 +54,8 @@ namespace EchoMaze.Core
             Mesh.SetUVs(0, uvs, 0, vertCount, MeshUpdateFlags.DontRecalculateBounds);
             Mesh.SetIndices(indices, MeshTopology.Triangles, 0, false);
             Mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 1024f);
+            lastIndexCount = indices.Length;
+            LastUploadedVertexCount = vertCount;
         }
 
         public Mesh Mesh { get; }
@@ -94,8 +100,39 @@ namespace EchoMaze.Core
 
         public void End()
         {
-            Mesh.SetVertices(verts, 0, verts.Length, MeshUpdateFlags.DontRecalculateBounds);
-            Mesh.SetColors(colors, 0, colors.Length, MeshUpdateFlags.DontRecalculateBounds);
+            int count = cursor * VertsPerQuad;
+            if (count == 0 && lastUsed == 0)
+            {
+                LastUploadedVertexCount = 0;
+                return;
+            }
+
+            int uploadVerts = Mathf.Max(VertsPerQuad, count);
+            int uploadIndices = Mathf.Max(6, cursor * 6);
+            bool shrinking = uploadVerts < LastUploadedVertexCount || uploadIndices < lastIndexCount;
+            if (shrinking)
+            {
+                if (uploadIndices != lastIndexCount)
+                {
+                    Mesh.SetIndices(indices, 0, uploadIndices, MeshTopology.Triangles, 0, false);
+                    lastIndexCount = uploadIndices;
+                }
+
+                Mesh.SetVertices(verts, 0, uploadVerts, MeshUpdateFlags.DontRecalculateBounds);
+                Mesh.SetColors(colors, 0, uploadVerts, MeshUpdateFlags.DontRecalculateBounds);
+            }
+            else
+            {
+                Mesh.SetVertices(verts, 0, uploadVerts, MeshUpdateFlags.DontRecalculateBounds);
+                Mesh.SetColors(colors, 0, uploadVerts, MeshUpdateFlags.DontRecalculateBounds);
+                if (uploadIndices != lastIndexCount)
+                {
+                    Mesh.SetIndices(indices, 0, uploadIndices, MeshTopology.Triangles, 0, false);
+                    lastIndexCount = uploadIndices;
+                }
+            }
+
+            LastUploadedVertexCount = uploadVerts;
             lastUsed = cursor;
         }
     }

@@ -1,4 +1,5 @@
 using EchoMaze.Data;
+using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -18,20 +19,26 @@ namespace EchoMaze.Core
         public const int MaxQuads = 2400;
         const int VertsPerQuad = 4;
         const int EmissionSegments = 40;
+        static readonly ProfilerMarker UploadMarker = new ProfilerMarker("EchoRenderer.Upload");
 
         Mesh mesh;
         Vector3[] verts;
         Color[] colors;
         Vector2[] uvs;
+        int[] indices;
         Vector2[] emissionPath;
 
         MeshFilter meshFilter;
         int cursor;
         int lastVertCount;
+        int lastIndexCount;
         int vertCount;
 
         public int LastQuadCount { get; private set; }
         public int OverflowCount { get; private set; }
+
+        /// <summary>Vertices actually uploaded last frame, against the fixed MaxQuads buffer.</summary>
+        public int LastUploadedVertexCount { get; private set; }
 
         void Awake()
         {
@@ -62,7 +69,7 @@ namespace EchoMaze.Core
             uvs = new Vector2[vertCount];
             emissionPath = new Vector2[EmissionSegments + 1];
 
-            var indices = new int[MaxQuads * 6];
+            indices = new int[MaxQuads * 6];
             for (int q = 0; q < MaxQuads; q++)
             {
                 int v = q * VertsPerQuad;
@@ -87,6 +94,8 @@ namespace EchoMaze.Core
             mesh.SetUVs(0, uvs, 0, vertCount, MeshUpdateFlags.DontRecalculateBounds);
             mesh.SetIndices(indices, MeshTopology.Triangles, 0, false);
             mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 64f);
+            lastIndexCount = indices.Length;
+            LastUploadedVertexCount = vertCount;
 
             meshFilter.mesh = mesh;
             if (meshRenderer != null)
@@ -204,8 +213,47 @@ namespace EchoMaze.Core
             int count = cursor * VertsPerQuad;
             if (count > 0 || lastVertCount > 0)
             {
-                mesh.SetVertices(verts, 0, vertCount, MeshUpdateFlags.DontRecalculateBounds);
-                mesh.SetColors(colors, 0, vertCount, MeshUpdateFlags.DontRecalculateBounds);
+                using (UploadMarker.Auto())
+                {
+                    // Upload only the used prefix. The old version sent the whole 2,400-quad budget every
+                    // frame because unused quads were collapsed in place; the index buffer now follows the
+                    // same prefix, so the mesh stays valid without paying for the empty tail.
+                    int uploadVerts = Mathf.Max(VertsPerQuad, count);
+                    int uploadIndices = Mathf.Max(6, cursor * 6);
+                    bool shrinking = uploadVerts < LastUploadedVertexCount ||
+                                     uploadIndices < lastIndexCount;
+
+                    // Unity validates the mesh after every one of these calls. When the new prefix is
+                    // smaller, the index buffer has to shrink before the vertex buffer, or the old tail
+                    // still references vertices that are about to disappear.
+                    if (shrinking)
+                    {
+                        if (uploadIndices != lastIndexCount)
+                        {
+                            mesh.SetIndices(indices, 0, uploadIndices, MeshTopology.Triangles, 0, false);
+                            lastIndexCount = uploadIndices;
+                        }
+
+                        mesh.SetVertices(verts, 0, uploadVerts, MeshUpdateFlags.DontRecalculateBounds);
+                        mesh.SetColors(colors, 0, uploadVerts, MeshUpdateFlags.DontRecalculateBounds);
+                    }
+                    else
+                    {
+                        mesh.SetVertices(verts, 0, uploadVerts, MeshUpdateFlags.DontRecalculateBounds);
+                        mesh.SetColors(colors, 0, uploadVerts, MeshUpdateFlags.DontRecalculateBounds);
+                        if (uploadIndices != lastIndexCount)
+                        {
+                            mesh.SetIndices(indices, 0, uploadIndices, MeshTopology.Triangles, 0, false);
+                            lastIndexCount = uploadIndices;
+                        }
+                    }
+
+                    LastUploadedVertexCount = uploadVerts;
+                }
+            }
+            else
+            {
+                LastUploadedVertexCount = 0;
             }
 
             lastVertCount = count;

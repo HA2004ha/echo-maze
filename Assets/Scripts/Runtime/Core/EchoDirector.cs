@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using EchoMaze.Audio;
 using EchoMaze.Data;
 using EchoMaze.Gameplay;
+using Unity.Profiling;
 using UnityEngine;
 
 namespace EchoMaze.Core
@@ -47,6 +48,8 @@ namespace EchoMaze.Core
         [SerializeField] LayerMask echoLayerMask = ~0;
         [SerializeField] EchoRenderer fieldRenderer;
         [SerializeField] NoiseBoard noiseBoard;
+
+        static readonly ProfilerMarker ArcMarker = new ProfilerMarker("EchoDirector.AdvanceArcs");
 
         readonly List<PingRecord> pool = new List<PingRecord>(4);
 
@@ -472,65 +475,68 @@ namespace EchoMaze.Core
 
         void AdvanceArcs()
         {
-            IEchoRenderer renderer = fieldRenderer;
-            LivePingCount = 0;
-
-            if (renderer != null)
+            using (ArcMarker.Auto())
             {
-                renderer.BeginFrame();
-            }
+                IEchoRenderer renderer = fieldRenderer;
+                LivePingCount = 0;
 
-            float arcLife = ArcMath.ArcLife(0f, 0f, 0f);
-            foreach (PingRecord ping in pool)
-            {
-                if (!ping.alive)
+                if (renderer != null)
                 {
-                    continue;
+                    renderer.BeginFrame();
                 }
 
-                float age = Clock - ping.emitTime;
-                if (age > ping.TrainSeconds(profile))
+                float arcLife = ArcMath.ArcLife(0f, 0f, 0f);
+                foreach (PingRecord ping in pool)
                 {
-                    ping.alive = false;
-                    continue;
-                }
-
-                arcLife = ArcMath.ArcLife(ping.radius, profile.waveSpeed, profile.rKill);
-                for (int k = 0; k < profile.arcsPerPing; k++)
-                {
-                    float arcAge = ArcMath.ArcAge(age, k, profile.arcInterval);
-                    if (arcAge < 0f)
-                    {
-                        // Later arcs have not been emitted yet, and they are all younger still.
-                        break;
-                    }
-
-                    float baseRadius = ArcMath.BaseRadius(ping.radius, profile.waveSpeed, arcAge);
-
-                    // Cannot break here: arc k is older than arc k+1, so a dead outer arc says nothing
-                    // about the inner ones that were born after it.
-                    if (!ArcMath.IsAlive(baseRadius, profile.rKill))
+                    if (!ping.alive)
                     {
                         continue;
                     }
 
-                    renderer?.AddArc(ping, k, baseRadius,
-                                     ArcMath.Alpha(arcAge, arcLife, profile.alphaCurve), Clock, profile);
+                    float age = Clock - ping.emitTime;
+                    if (age > ping.TrainSeconds(profile))
+                    {
+                        ping.alive = false;
+                        continue;
+                    }
+
+                    arcLife = ArcMath.ArcLife(ping.radius, profile.waveSpeed, profile.rKill);
+                    for (int k = 0; k < profile.arcsPerPing; k++)
+                    {
+                        float arcAge = ArcMath.ArcAge(age, k, profile.arcInterval);
+                        if (arcAge < 0f)
+                        {
+                            // Later arcs have not been emitted yet, and they are all younger still.
+                            break;
+                        }
+
+                        float baseRadius = ArcMath.BaseRadius(ping.radius, profile.waveSpeed, arcAge);
+
+                        // Cannot break here: arc k is older than arc k+1, so a dead outer arc says nothing
+                        // about the inner ones that were born after it.
+                        if (!ArcMath.IsAlive(baseRadius, profile.rKill))
+                        {
+                            continue;
+                        }
+
+                        renderer?.AddArc(ping, k, baseRadius,
+                                         ArcMath.Alpha(arcAge, arcLife, profile.alphaCurve), Clock, profile);
+                    }
+
+                    if (ArcMath.HasEmissionPulse(age, profile))
+                    {
+                        float carrier = ArcMath.BaseRadius(ping.radius, profile.waveSpeed, age);
+                        renderer?.AddConeOutline(ping.origin, ping.aimAngleRad, ping.coneHalfRad,
+                                                 ArcMath.EmissionRadius(age, profile.waveSpeed, carrier),
+                                                 ArcMath.EmissionAlpha(age, profile), profile.arcColor, profile);
+                    }
+
+                    LivePingCount++;
                 }
 
-                if (ArcMath.HasEmissionPulse(age, profile))
-                {
-                    float carrier = ArcMath.BaseRadius(ping.radius, profile.waveSpeed, age);
-                    renderer?.AddConeOutline(ping.origin, ping.aimAngleRad, ping.coneHalfRad,
-                                             ArcMath.EmissionRadius(age, profile.waveSpeed, carrier),
-                                             ArcMath.EmissionAlpha(age, profile), profile.arcColor, profile);
-                }
-
-                LivePingCount++;
+                AdvanceRipples(renderer);
+                renderer?.EndFrame();
             }
-
-            AdvanceRipples(renderer);
-            renderer?.EndFrame();
         }
 
         /// <summary>

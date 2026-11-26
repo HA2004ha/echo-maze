@@ -38,6 +38,11 @@ namespace EchoMaze.Gameplay
         SpriteRenderer glow;
         SpriteRenderer halo;
         SpriteRenderer core;
+        static Sprite cachedGlow;
+        static Sprite cachedHalo;
+        static Sprite cachedCore;
+        static Sprite cachedLine;
+
         SpriteRenderer[] lines;
         Sprite glowSprite;
         Sprite haloSprite;
@@ -316,29 +321,6 @@ namespace EchoMaze.Gameplay
             }
         }
 
-        void OnDestroy()
-        {
-            DestroySprite(glowSprite);
-            DestroySprite(haloSprite);
-            DestroySprite(coreSprite);
-            DestroySprite(lineSprite);
-        }
-
-        static void DestroySprite(Sprite sprite)
-        {
-            if (sprite == null)
-            {
-                return;
-            }
-
-            if (sprite.texture != null)
-            {
-                Object.Destroy(sprite.texture);
-            }
-
-            Object.Destroy(sprite);
-        }
-
         // ---------------------------------------------------------------- visuals
 
         void BuildVisuals()
@@ -359,23 +341,30 @@ namespace EchoMaze.Gameplay
 
             // Below the drawn walls, and above the remembered ones: light is under what it reveals and over
             // what the hand felt.
+            // One set of sprites for every lamp in the process. A lamp used to cut its own four textures
+            // when placed; three lamps per room meant twelve runtime textures for the same four shapes.
+            cachedGlow ??= BuildRadialSprite(64, 2.6f);
+            cachedHalo ??= BuildRadialSprite(48, 1.6f);
+            cachedCore ??= BuildRadialSprite(16, 8f);
+            cachedLine ??= BuildLineSprite();
+
             glow = EnsureSprite("Glow", SortingOrder - 3);
-            glowSprite = BuildRadialSprite(64, 2.6f);
+            glowSprite = cachedGlow;
             glow.sprite = glowSprite;
             glow.color = profile.lanternColor;
 
             halo = EnsureSprite("Halo", SortingOrder - 1);
-            haloSprite = BuildRadialSprite(48, 1.6f);
+            haloSprite = cachedHalo;
             halo.sprite = haloSprite;
             halo.color = profile.lanternInnerColor;
 
             core = EnsureSprite("Core", SortingOrder + 1);
-            coreSprite = BuildRadialSprite(16, 8f);
+            coreSprite = cachedCore;
             core.sprite = coreSprite;
             core.color = profile.lanternColor;
 
             lines = new SpriteRenderer[LinePool];
-            lineSprite = BuildLineSprite();
+            lineSprite = cachedLine;
             for (int i = 0; i < lines.Length; i++)
             {
                 SpriteRenderer line = EnsureSprite("Line_" + i, SortingOrder);

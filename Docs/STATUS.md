@@ -371,8 +371,21 @@ victory panel with two rooms on it.
 - **The admin pack.** `Docs/LEVELS/README.md` links one page per room, in English and Persian;
   `AUTHORING.md` is the rules and `TEMPLATE.md` is the blank page. `LevelDocsTests` and
   `TrialLevelTests` keep the pages and the maps in step.
-- **Verified:** the EditMode suite is **235 / 235** green and the PlayMode suite is **97 / 97** green
+- **Verified:** the EditMode suite is **237 / 237** green and the PlayMode suite is **97 / 97** green (2026-11-26, after the mesh-upload pass).
   (2026-11-26, after `Build Everything` generated all thirteen level scenes and the three trial scenes).
+
+### 2026-11-26 — mesh uploads (performance pass)
+
+- `EchoRenderer` used to upload the whole 2,400-quad vertex/colour budget every frame while a wave was
+  alive, because unused quads were collapsed in place. It now uploads the used prefix and shrinks the
+  index buffer in the same frame (`LastUploadedVertexCount` is exposed for the debug window/tests).
+  The shrink has to set indices before vertices: Unity validates the mesh after every call and the old
+  index tail would otherwise point past the new vertex buffer.
+- `QuadMeshBuffer` (wall memory and footprints) uses the same used-prefix upload; `QuadMeshBufferTests`
+  pins one segment to four uploaded vertices instead of the full capacity.
+- `Lantern` caches its four generated sprites process-wide instead of cutting new textures per lamp.
+- `ProfilerMarker`s were added for `EchoDirector.AdvanceArcs` and `EchoRenderer.Upload`, so the next
+  measurement is a named section rather than a guess.
 
 ### 2026-11-26 — the noise stream and the suspicion meter (M2, first half)
 
