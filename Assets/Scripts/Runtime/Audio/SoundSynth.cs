@@ -54,6 +54,7 @@ namespace EchoMaze.Audio
                 case SoundId.LampPlace: return LampPlace();
                 case SoundId.Sanctuary: return Sanctuary();
                 case SoundId.Resonance: return Resonance();
+                case SoundId.Landmark: return Landmark();
 
                 // -- what is hunting you ----------------------------------------------------------
                 case SoundId.Alert: return Alert();
@@ -235,6 +236,18 @@ namespace EchoMaze.Audio
             Bell(buffer, 0f, 1.5f, 93, 0.18f);
             Bell(buffer, 0.01f, 1.2f, 108, 0.1f);
             Tone(buffer, 0f, 1.4f, 622f, 622f, 0.12f, 0.01f, 1.2f);
+            return Finish(buffer);
+        }
+
+        /// <summary>
+        /// A landmark's call: two low, cool notes with a long tail. Quiet on purpose; the exit and the
+        /// sanctuary should be findable by ear without becoming a beacon that erases the dark.
+        /// </summary>
+        static float[] Landmark()
+        {
+            float[] buffer = Buffer(1.8f);
+            Tone(buffer, 0f, 1.7f, 196f, 196f, 0.11f, 0.05f, 1.1f);
+            Tone(buffer, 0.12f, 1.55f, 293.7f, 293.7f, 0.08f, 0.04f, 0.95f);
             return Finish(buffer);
         }
 

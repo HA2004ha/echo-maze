@@ -55,7 +55,7 @@ The ladder, the map legend and the three-edit loop are in [LEVELS.md](LEVELS.md)
 - [ ] Spike: sawtooth collider, faster than the player, breaks doors in ≈3 s, broken doors stay broken
 - [x] Lanterns (`Q`) are in the build: 2–3 fixed lamps per chapter, set down with `Q` (2026-11-08). Decoy marble is planned but not yet implemented.
 - [ ] Fear feedback: arcs jitter near a suspicious enemy + "SOMETHING IS CLOSE"
-- [ ] Sound landmarks (`LandmarkEmitter`) per room + exit hum
+- [x] Sound landmarks (`SoundLandmark`) on exits and sanctuaries, with a quiet audio call and Listen ripple (2026-11-26)
 - [ ] `Validate Level` editor check (loop, hiding spot within 20–30 s, 2 doors if a Spike)
 - [ ] Bot v1: scripted route, fixed seed, headless, proves level 2's escape route
 

@@ -250,7 +250,8 @@ These are deliberately listed so the next stage does not mistake a built room fo
   remembered wall where there is now an entrance. `Ctrl` / Listen mode is still not advertised on the menu;
   the lantern is, because it is in every chapter.
 - **No Listen mode.** `Ctrl` does nothing yet; warm enemy ripples and cool landmark ripples are M2.
-- **No landmark audio, no exit hum.** The exit is found geometrically, not by its sound.
+- **Landmark audio and exit hum are built.** `SoundLandmark` is on each exit and sanctuary; it plays a
+  quiet low call and appears as a cool ripple in Listen mode.
 - **Chapter-one hints are built.** `LevelHints` feeds six one-shot lines (Space charge, F pulse, wall
   memory, Shift silence, E door, Q lamp) through `HintQueue` into the HUD notice label, once each per run.
   Only the maze turns them on; the Corridor leaves them off.
@@ -394,6 +395,8 @@ victory panel with two rooms on it.
   emitted inside it.
 - **Sanctuary give-up is built.** An enemy that is hunting when the player reaches a sanctuary resets to
   Patrol and plays `GiveUp`; noise made inside a sanctuary is not a lure.
+- **Landmark audio is built.** Exits and sanctuaries carry a `SoundLandmark`: a quiet low call every few
+  seconds, plus the cool Listen-mode ripple. The exit is no longer only a geometric probe.
 - **The corridor is a grid level now.** `Level02_Corridor.txt` is a 21 × 13 loop with two doors, a
   sanctuary, a hollow, glass, a noise zone and a patrolling Crawler. The hand-built blockout is retained
   only as history in `Level02SceneSetup`; `GameBootstrap` builds the grid scene.

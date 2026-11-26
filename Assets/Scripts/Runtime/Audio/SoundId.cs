@@ -27,6 +27,7 @@ namespace EchoMaze.Audio
         LampPlace,
         Sanctuary,
         Resonance,
+        Landmark,
 
         // What is hunting you.
         Alert,
