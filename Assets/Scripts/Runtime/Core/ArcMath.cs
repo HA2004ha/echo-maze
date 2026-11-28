@@ -46,9 +46,17 @@ namespace EchoMaze.Core
             return Mathf.Min(rays, profile.CapacityRays);
         }
 
-        public static float BaseRadius(float radius0, float waveSpeed, float age) => radius0 - waveSpeed * age;
-
-        public static bool IsAlive(float baseRadius, float rKill) => baseRadius > rKill;
+        /// <summary>
+        /// How far one arc has travelled home, 0 at emission and 1 when it has arrived at the player.
+        ///
+        /// This is the one number the shape is drawn from, and it replaces "carrier radius = reach - speed *
+        /// age". That formula drew the measured surface translated outward by the ping's *reach*, so in a
+        /// two-metre corridor every arc was the corridor's own outline hanging two to five metres out in the
+        /// dark, off-screen on a shout, touching the real walls only at the instant it faded out. An arc is a
+        /// measurement of a surface, so it has to be drawn on that surface; progress is what animates it.
+        /// </summary>
+        public static float Collapse(float age, float lifeSeconds) =>
+            lifeSeconds > 0f ? Mathf.Clamp01(Mathf.Max(0f, age) / lifeSeconds) : 1f;
 
         /// <summary>
         /// Age of arc k in a train. The carrier leaves at age 0 and every following arc is born
@@ -56,7 +64,11 @@ namespace EchoMaze.Core
         /// </summary>
         public static float ArcAge(float age, int arcIndex, float arcInterval) => age - arcIndex * arcInterval;
 
-        /// <summary>Seconds a single arc lives, from emission to its radius falling to rKill.</summary>
+        /// <summary>
+        /// Seconds a single arc lives: the time the returning front needs to cross the ping's reach. Measured
+        /// from the reach and not from the nearest hit, because that is what makes a wave in a tight corridor
+        /// readable at all — a train timed from a wall one metre away is over in a seventh of a second.
+        /// </summary>
         public static float ArcLife(float radius0, float waveSpeed, float rKill) =>
             waveSpeed > 0f ? Mathf.Max(0f, (radius0 - rKill) / waveSpeed) : 0f;
 
@@ -68,12 +80,12 @@ namespace EchoMaze.Core
             ArcLife(radius0, waveSpeed, rKill) + Mathf.Max(0, arcsPerPing - 1) * Mathf.Max(0f, arcInterval);
 
         /// <summary>
-        /// Radius of the outward cue emitted with a ping. It grows at the same rate the returning
-        /// carrier shrinks and is clamped below that carrier, so the two rings never cross and the
-        /// eye always reads one wave leaving and one coming back.
+        /// Radius of the outward cue emitted with a ping: the sound leaving the player and reaching the
+        /// nearest surface the fan measured, at the measured distance. It stops there instead of running
+        /// on into the dark, because a cue that passes the wall it was sent at says nothing about it.
         /// </summary>
-        public static float EmissionRadius(float age, float waveSpeed, float carrierRadius) =>
-            Mathf.Min(waveSpeed * age, Mathf.Max(0f, carrierRadius));
+        public static float EmissionRadius(float age, float waveSpeed, float nearestHit) =>
+            Mathf.Min(Mathf.Max(0f, age) * Mathf.Max(0f, waveSpeed), Mathf.Max(0f, nearestHit));
 
         public static bool HasEmissionPulse(float age, EchoTuningProfile profile) =>
             profile.emissionPulseSeconds > 0f && age <= profile.emissionPulseSeconds;
@@ -91,15 +103,15 @@ namespace EchoMaze.Core
         }
 
         /// <summary>
-        /// Deformation gain of arc k in a train. With gainSign +1 and d &gt;= dMin, the nearest
-        /// surface sits on the shrinking carrier circle and everything farther sits outside it,
-        /// which is what reads as a wave coming back at you.
+        /// r(θ,t) = lerp(d(θ), rKill, t): the surface a ray measured, sliding straight home to the player.
+        ///
+        /// At emission the arc *is* the room's outline, at the distances it was measured at, so a player can
+        /// read a corner where the corner is. As t grows every sample moves inward along its own ray and the
+        /// whole outline converges onto the player, which is the "coming back" the GDD asks for; a nearer
+        /// surface therefore arrives first, and the far end of the room is the last thing still travelling.
         /// </summary>
-        public static float Deformation(int arcIndex, EchoTuningProfile profile) =>
-            profile.gain0 * profile.gainSign * Mathf.Pow(profile.innerDecay, arcIndex);
-
-        public static float SampleRadius(float baseRadius, float gain, float hitDistance, float dMin) =>
-            baseRadius + gain * (hitDistance - dMin);
+        public static float SampleRadius(float hitDistance, float collapse, float rKill) =>
+            Mathf.Lerp(hitDistance, rKill, Mathf.Clamp01(collapse));
 
         /// <summary>
         /// Angular spacing of a fan's rays. A cone puts its first and last ray exactly on the edges, so

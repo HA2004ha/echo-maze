@@ -101,38 +101,21 @@ namespace EchoMaze.Core
         public void End()
         {
             int count = cursor * VertsPerQuad;
-            if (count == 0 && lastUsed == 0)
-            {
-                LastUploadedVertexCount = 0;
-                return;
-            }
 
-            int uploadVerts = Mathf.Max(VertsPerQuad, count);
+            // Same rule as EchoRenderer, and for the same reason: a mesh that was shrunk on an empty frame did
+            // not come back when the next line was drawn. The buffer keeps its size and only the index count
+            // moves; unused quads are already collapsed onto the origin with a clear colour.
+            Mesh.SetVertices(verts, 0, verts.Length, MeshUpdateFlags.DontRecalculateBounds);
+            Mesh.SetColors(colors, 0, colors.Length, MeshUpdateFlags.DontRecalculateBounds);
+            LastUploadedVertexCount = verts.Length;
+
             int uploadIndices = Mathf.Max(6, cursor * 6);
-            bool shrinking = uploadVerts < LastUploadedVertexCount || uploadIndices < lastIndexCount;
-            if (shrinking)
+            if (uploadIndices != lastIndexCount)
             {
-                if (uploadIndices != lastIndexCount)
-                {
-                    Mesh.SetIndices(indices, 0, uploadIndices, MeshTopology.Triangles, 0, false);
-                    lastIndexCount = uploadIndices;
-                }
-
-                Mesh.SetVertices(verts, 0, uploadVerts, MeshUpdateFlags.DontRecalculateBounds);
-                Mesh.SetColors(colors, 0, uploadVerts, MeshUpdateFlags.DontRecalculateBounds);
-            }
-            else
-            {
-                Mesh.SetVertices(verts, 0, uploadVerts, MeshUpdateFlags.DontRecalculateBounds);
-                Mesh.SetColors(colors, 0, uploadVerts, MeshUpdateFlags.DontRecalculateBounds);
-                if (uploadIndices != lastIndexCount)
-                {
-                    Mesh.SetIndices(indices, 0, uploadIndices, MeshTopology.Triangles, 0, false);
-                    lastIndexCount = uploadIndices;
-                }
+                Mesh.SetIndices(indices, 0, uploadIndices, MeshTopology.Triangles, 0, false);
+                lastIndexCount = uploadIndices;
             }
 
-            LastUploadedVertexCount = uploadVerts;
             lastUsed = cursor;
         }
     }

@@ -343,10 +343,14 @@ namespace EchoMaze.Gameplay
             // what the hand felt.
             // One set of sprites for every lamp in the process. A lamp used to cut its own four textures
             // when placed; three lamps per room meant twelve runtime textures for the same four shapes.
-            cachedGlow ??= BuildRadialSprite(64, 2.6f);
-            cachedHalo ??= BuildRadialSprite(48, 1.6f);
-            cachedCore ??= BuildRadialSprite(16, 8f);
-            cachedLine ??= BuildLineSprite();
+            // `== null` and not `??=`: a sprite made at runtime is destroyed when the play session ends, and
+            // with Enter Play Mode Options (no domain reload) the static still holds that destroyed object.
+            // The C# null-coalescing check is a reference check, so `??=` would keep the corpse and hand every
+            // lamp a destroyed sprite — lamps that are simply invisible on the second play.
+            if (cachedGlow == null) cachedGlow = BuildRadialSprite(64, 2.6f);
+            if (cachedHalo == null) cachedHalo = BuildRadialSprite(48, 1.6f);
+            if (cachedCore == null) cachedCore = BuildRadialSprite(16, 8f);
+            if (cachedLine == null) cachedLine = BuildLineSprite();
 
             glow = EnsureSprite("Glow", SortingOrder - 3);
             glowSprite = cachedGlow;

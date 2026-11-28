@@ -123,7 +123,7 @@ namespace EchoMaze.Core
             }
         }
 
-        public void AddArc(PingRecord ping, int arcIndex, float baseRadius, float alpha, float time,
+        public void AddArc(PingRecord ping, int arcIndex, float collapse, float alpha, float time,
                           EchoTuningProfile profile)
         {
             if (ping == null || alpha <= 0f)
@@ -131,7 +131,6 @@ namespace EchoMaze.Core
                 return;
             }
 
-            float gain = ArcMath.Deformation(arcIndex, profile);
             float half = profile.baseThickness * 0.5f;
             float gainSpan = Mathf.Max(1e-5f, profile.brightnessGain);
             int n = ping.rayCount;
@@ -155,7 +154,7 @@ namespace EchoMaze.Core
                     continue;
                 }
 
-                float r = ArcMath.SampleRadius(baseRadius, gain, ping.d[index], ping.dMin);
+                float r = ArcMath.SampleRadius(ping.d[index], collapse, profile.rKill);
                 if (r <= 0f || float.IsNaN(r))
                 {
                     hasPrevious = false;
@@ -211,49 +210,29 @@ namespace EchoMaze.Core
         public void EndFrame()
         {
             int count = cursor * VertsPerQuad;
-            if (count > 0 || lastVertCount > 0)
+
+            using (UploadMarker.Auto())
             {
-                using (UploadMarker.Auto())
+                // The whole buffer goes up, every frame, and the *index count* is what ends a wave.
+                //
+                // The perf commit that uploaded only the used prefix broke every wave after the first: the
+                // mesh was shrunk to a handful of vertices on a frame with nothing to draw, and growing it back
+                // when the next ping started did not restore drawing — the first ping of a session was visible
+                // and the rest were blank. A mesh whose size never changes has no such transition; the price is
+                // one memcpy of the quad budget per frame, which is what this renderer always paid.
+                mesh.SetVertices(verts, 0, vertCount, MeshUpdateFlags.DontRecalculateBounds);
+                mesh.SetColors(colors, 0, vertCount, MeshUpdateFlags.DontRecalculateBounds);
+                LastUploadedVertexCount = vertCount;
+
+                // Six indices per quad: the vertex count and the index count are different numbers, and
+                // feeding one to SetIndices fails the whole sub-mesh with "indices must be a multiple of 3".
+                // Unused quads are already collapsed onto the origin with a clear colour, so they cover no pixel.
+                int uploadIndices = Mathf.Max(6, cursor * 6);
+                if (uploadIndices != lastIndexCount)
                 {
-                    // Upload only the used prefix. The old version sent the whole 2,400-quad budget every
-                    // frame because unused quads were collapsed in place; the index buffer now follows the
-                    // same prefix, so the mesh stays valid without paying for the empty tail.
-                    int uploadVerts = Mathf.Max(VertsPerQuad, count);
-                    int uploadIndices = Mathf.Max(6, cursor * 6);
-                    bool shrinking = uploadVerts < LastUploadedVertexCount ||
-                                     uploadIndices < lastIndexCount;
-
-                    // Unity validates the mesh after every one of these calls. When the new prefix is
-                    // smaller, the index buffer has to shrink before the vertex buffer, or the old tail
-                    // still references vertices that are about to disappear.
-                    if (shrinking)
-                    {
-                        if (uploadIndices != lastIndexCount)
-                        {
-                            mesh.SetIndices(indices, 0, uploadIndices, MeshTopology.Triangles, 0, false);
-                            lastIndexCount = uploadIndices;
-                        }
-
-                        mesh.SetVertices(verts, 0, uploadVerts, MeshUpdateFlags.DontRecalculateBounds);
-                        mesh.SetColors(colors, 0, uploadVerts, MeshUpdateFlags.DontRecalculateBounds);
-                    }
-                    else
-                    {
-                        mesh.SetVertices(verts, 0, uploadVerts, MeshUpdateFlags.DontRecalculateBounds);
-                        mesh.SetColors(colors, 0, uploadVerts, MeshUpdateFlags.DontRecalculateBounds);
-                        if (uploadIndices != lastIndexCount)
-                        {
-                            mesh.SetIndices(indices, 0, uploadIndices, MeshTopology.Triangles, 0, false);
-                            lastIndexCount = uploadIndices;
-                        }
-                    }
-
-                    LastUploadedVertexCount = uploadVerts;
+                    mesh.SetIndices(indices, 0, uploadIndices, MeshTopology.Triangles, 0, false);
+                    lastIndexCount = uploadIndices;
                 }
-            }
-            else
-            {
-                LastUploadedVertexCount = 0;
             }
 
             lastVertCount = count;

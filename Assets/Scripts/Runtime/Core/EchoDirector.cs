@@ -500,6 +500,14 @@ namespace EchoMaze.Core
                         continue;
                     }
 
+                    if (ping.ValidSampleCount == 0)
+                    {
+                        // The fan hit nothing: there is no surface for an arc to be, so there is nothing to
+                        // draw. Emitting a carrier radius from an infinite nearest hit would draw at NaN.
+                        ping.alive = false;
+                        continue;
+                    }
+
                     arcLife = ArcMath.ArcLife(ping.radius, profile.waveSpeed, profile.rKill);
                     for (int k = 0; k < profile.arcsPerPing; k++)
                     {
@@ -510,24 +518,18 @@ namespace EchoMaze.Core
                             break;
                         }
 
-                        float baseRadius = ArcMath.BaseRadius(ping.radius, profile.waveSpeed, arcAge);
+                        // Each arc is the measured surface sliding home: 0 at emission (on the wall) to 1
+                        // when it has arrived at the player.
+                        float collapse = ArcMath.Collapse(arcAge, arcLife);
 
-                        // Cannot break here: arc k is older than arc k+1, so a dead outer arc says nothing
-                        // about the inner ones that were born after it.
-                        if (!ArcMath.IsAlive(baseRadius, profile.rKill))
-                        {
-                            continue;
-                        }
-
-                        renderer?.AddArc(ping, k, baseRadius,
+                        renderer?.AddArc(ping, k, collapse,
                                          ArcMath.Alpha(arcAge, arcLife, profile.alphaCurve), Clock, profile);
                     }
 
                     if (ArcMath.HasEmissionPulse(age, profile))
                     {
-                        float carrier = ArcMath.BaseRadius(ping.radius, profile.waveSpeed, age);
                         renderer?.AddConeOutline(ping.origin, ping.aimAngleRad, ping.coneHalfRad,
-                                                 ArcMath.EmissionRadius(age, profile.waveSpeed, carrier),
+                                                 ArcMath.EmissionRadius(age, profile.waveSpeed, ping.dMin),
                                                  ArcMath.EmissionAlpha(age, profile), profile.arcColor, profile);
                     }
 

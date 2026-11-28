@@ -141,7 +141,7 @@ namespace EchoMaze.Tests
             Assert.Greater(ping.ValidSampleCount, 0, "the fan hit nothing: the rig is broken, not the wave");
 
             renderer.BeginFrame();
-            renderer.AddArc(ping, 0, ping.radius, 1f, 0f, profile);
+            renderer.AddArc(ping, 0, 0f, 1f, 0f, profile);
             renderer.EndFrame();
 
             Assert.Greater(renderer.LastQuadCount, 0, "nothing was drawn, so no colour can be read from it");

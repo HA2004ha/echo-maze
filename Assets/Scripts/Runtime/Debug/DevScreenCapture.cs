@@ -30,6 +30,7 @@ namespace EchoMaze.DebugTools
             public string scene;
             public float delaySeconds = 2f;
             public bool ping;
+            public int pingCount = 1;
             public bool startRun;
             public bool complete;
             public bool victory;
@@ -200,9 +201,41 @@ namespace EchoMaze.DebugTools
                 if (ping)
                 {
                     EchoDirector director = FindFirstObjectByType<EchoDirector>();
-                    if (director != null)
+                    if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-echo-wave-log") >= 0 &&
+                        director != null)
                     {
+                        director.PingEmitted += record => Debug.Log("WAVE aimDeg=" +
+                            (record.aimAngleRad * Mathf.Rad2Deg).ToString("F1") + " origin=" + record.origin +
+                            " rays=" + record.rayCount + " valid=" + record.ValidSampleCount +
+                            " dMin=" + record.dMin.ToString("F2") + " dMax=" + record.dMax.ToString("F2") +
+                            " radius=" + record.radius.ToString("F2"));
+                    }
+
+
+                    // The picture has to be of the *nth* wave, not always the first: a bug that only shows up
+                    // after a ping dies and its record is issued again is invisible to a capture that always
+                    // pings once on a fresh level. Each earlier ping waits out the cooldown, which is what a
+                    // player does, so the wave being photographed is emitted into the same state they see.
+                    for (int emission = 0; director != null && emission < Mathf.Max(1, pingCount); emission++)
+                    {
+                        if (emission > 0)
+                        {
+                            yield return new WaitForSecondsRealtime(1.8f);
+                        }
+
                         director.ForcePing(director.ManualEchoLoudness);
+
+                        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-echo-wave-log") >= 0)
+                        {
+                            var waveDraw = FindAnyObjectByType<EchoRenderer>();
+                            for (int frame = 0; frame < 3; frame++)
+                            {
+                                yield return null;
+                                Debug.Log("WAVE emission=" + emission + " frame=" + frame +
+                                          " quads=" + (waveDraw != null ? waveDraw.LastQuadCount : -1) +
+                                          " live=" + director.LivePingCount);
+                            }
+                        }
                     }
                 }
 
@@ -272,6 +305,15 @@ namespace EchoMaze.DebugTools
                 runner.completeLeadSeconds = float.Parse(completeLead, CultureInfo.InvariantCulture);
             }
 
+            // How long after the ping the picture is taken. The wave is a moving thing, so one number cannot
+            // show it: the terminal asks for 0.05 for the outline on the walls and 0.6 for the collapse.
+            string pingLead = Value("-echo-ping-lead");
+            if (float.TryParse(pingLead, NumberStyles.Float, CultureInfo.InvariantCulture, out float pingSeconds)
+                && !float.IsNaN(pingSeconds) && !float.IsInfinity(pingSeconds) && pingSeconds >= 0f)
+            {
+                runner.pingLeadSeconds = pingSeconds;
+            }
+
             string panelLead = Value("-echo-panel-lead");
             if (float.TryParse(panelLead, NumberStyles.Float, CultureInfo.InvariantCulture, out float seconds)
                 && !float.IsNaN(seconds) && !float.IsInfinity(seconds) && seconds >= 0f)
@@ -281,6 +323,11 @@ namespace EchoMaze.DebugTools
 
             string[] args = System.Environment.GetCommandLineArgs();
             runner.ping = System.Array.IndexOf(args, "-echo-ping") >= 0;
+            string pings = Value("-echo-pings");
+            if (int.TryParse(pings, NumberStyles.Integer, CultureInfo.InvariantCulture, out int howMany))
+            {
+                runner.pingCount = Mathf.Clamp(howMany, 1, 8);
+            }
             runner.quitAfter = System.Array.IndexOf(args, "-echo-quit") >= 0;
             runner.complete = System.Array.IndexOf(args, "-echo-complete") >= 0;
             runner.victory = System.Array.IndexOf(args, "-echo-victory") >= 0;

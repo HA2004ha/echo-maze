@@ -45,12 +45,6 @@ namespace EchoMaze.Data
         [Range(0f, 0.5f)] public float emissionPulseSeconds = 0.16f;
 
         [Header("Shape")]
-        [Tooltip("A_0 in the GDD formula: how strongly hit distance deforms the arc. At the GDD's 0.28 a pillar only dents the ring by 0.12 world units, which is ten pixels and reads as a circle, so week 1 measures it at 1: the arc radius then mirrors the room's own distances.")]
-        [Range(0f, 2f)] public float gain0 = 1f;
-        [Tooltip("Keeps the returning-wave sign testable at runtime. +1 means nearer surfaces sit closer to the player.")]
-        public float gainSign = 1f;
-        [Tooltip("Per-arc deformation decay in a train: A_k = gain0 * innerDecay^k. The outer arc carries the measurement, the inner ones are its echo and should deform less or the field turns to mush.")]
-        [Range(0.1f, 1f)] public float innerDecay = 0.72f;
         [Tooltip("Arc opacity over normalised age.")]
         public AnimationCurve alphaCurve =
             new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(0.65f, 0.75f), new Keyframe(1f, 0f));

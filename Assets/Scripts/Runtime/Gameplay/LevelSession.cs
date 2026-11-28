@@ -29,6 +29,7 @@ namespace EchoMaze.Gameplay
 
         Vector2 checkpoint;
         bool hasCheckpoint;
+        bool hasSpawn;
         bool paused;
 
         /// <summary>
@@ -81,9 +82,15 @@ namespace EchoMaze.Gameplay
 
         void Awake()
         {
-            // The spawn: MazeLevel (execution order -20) has already placed the player on the 'P' cell, and
-            // Level02's builder serialises the player on its spawn.
-            checkpoint = player != null ? player.Position : Vector2.zero;
+            // A first guess, corrected by SetSpawn as soon as the level places the body. It cannot be the
+            // answer on its own: the scene stores the player at the origin and MazeLevel moves it in its
+            // own Awake, and which of the two Awakes runs first is not something a checkpoint may depend
+            // on. In the corridor the origin is a wall cell, so a guess that survived sent the retry into
+            // the rock.
+            if (!hasSpawn && player != null)
+            {
+                checkpoint = player.Position;
+            }
 
             if (director != null)
             {
@@ -147,6 +154,23 @@ namespace EchoMaze.Gameplay
 
             PauseToggled?.Invoke(value);
             SoundBoard.Play(SoundId.UiClick, 0.45f);
+        }
+
+        /// <summary>
+        /// The level's own spawn, told by <see cref="EchoMaze.Levels.MazeLevel"/> once it has placed the
+        /// body on the map's 'P' cell. Until a sanctuary is entered this is where a death returns the
+        /// player, so it has to be the spawn the level actually used rather than whatever transform the
+        /// scene happened to serialise.
+        /// </summary>
+        public void SetSpawn(Vector2 spawn)
+        {
+            if (hasCheckpoint)
+            {
+                return;
+            }
+
+            checkpoint = spawn;
+            hasSpawn = true;
         }
 
         public void SetCheckpoint(Vector2 position)

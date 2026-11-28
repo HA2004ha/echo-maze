@@ -74,12 +74,10 @@ namespace EchoMaze.Tests
             AddCircle(RigOrigin + new Vector2(3f, 0f), 0.6f);
             PingRecord ping = EmitToward(RigOrigin, 0f);
 
-            float gain = ArcMath.Deformation(0, profile);
-            float carrier = ping.radius;
             int centre = ping.rayCount / 2;
             Assert.That(ArcMath.HasReflection(ping, centre), Is.True, "the centre ray must hit the pillar");
 
-            float centreRadius = ArcMath.SampleRadius(carrier, gain, ping.d[centre], ping.dMin);
+            float centreRadius = ArcMath.SampleRadius(ping.d[centre], 0.5f, profile.rKill);
             for (int i = 0; i < ping.rayCount; i++)
             {
                 if (!ArcMath.HasReflection(ping, i))
@@ -87,7 +85,7 @@ namespace EchoMaze.Tests
                     continue;
                 }
 
-                float r = ArcMath.SampleRadius(carrier, gain, ping.d[i], ping.dMin);
+                float r = ArcMath.SampleRadius(ping.d[i], 0.5f, profile.rKill);
                 Assert.That(r, Is.GreaterThanOrEqualTo(centreRadius - 1e-4f),
                     "the near face of the pillar has to sit closest to the player");
             }
@@ -134,7 +132,6 @@ namespace EchoMaze.Tests
 
         float ArcRadiusSpread(PingRecord ping)
         {
-            float gain = ArcMath.Deformation(0, profile);
             float min = float.PositiveInfinity;
             float max = float.NegativeInfinity;
 
@@ -145,7 +142,7 @@ namespace EchoMaze.Tests
                     continue;
                 }
 
-                float r = ArcMath.SampleRadius(ping.radius, gain, ping.d[i], ping.dMin);
+                float r = ArcMath.SampleRadius(ping.d[i], 0f, profile.rKill);
                 min = Mathf.Min(min, r);
                 max = Mathf.Max(max, r);
             }

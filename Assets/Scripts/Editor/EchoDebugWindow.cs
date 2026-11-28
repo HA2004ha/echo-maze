@@ -375,9 +375,12 @@ namespace EchoMaze.EditorTools
 
             EditorGUILayout.LabelField("Age", age.ToString("F3") + " s of " + train.ToString("F3") +
                                        " s train, " + (train - age).ToString("F3") + " s left");
-            EditorGUILayout.LabelField("Carrier radius", ArcMath.BaseRadius(selected.radius,
-                                       profile != null ? profile.waveSpeed : 0f, age).ToString("F2") +
-                                       " m of " + selected.radius.ToString("F2") + " m measured");
+            float collapse = profile != null
+                ? ArcMath.Collapse(age, ArcMath.ArcLife(selected.radius, profile.waveSpeed, profile.rKill))
+                : 0f;
+            EditorGUILayout.LabelField("Collapse", (collapse * 100f).ToString("F0") + "% home, nearest " +
+                                       selected.dMin.ToString("F2") + " m of " + selected.radius.ToString("F2") +
+                                       " m reach");
             EditorGUILayout.LabelField("Samples", selected.rayCount + " cast, " +
                                        selected.ValidSampleCount + " hit, " +
                                        (selected.rayCount - selected.ValidSampleCount) + " empty (no information)");
@@ -564,21 +567,9 @@ namespace EchoMaze.EditorTools
 
             using (new EditorGUI.DisabledScope(profile == null))
             {
-                EditorGUILayout.BeginHorizontal();
-                if (GUILayout.Button("gainSign +1 (nearer sits closer)"))
-                {
-                    WriteToProfile(profile, p => p.gainSign = 1f);
-                }
-
-                if (GUILayout.Button("gainSign -1 (looks emitted)"))
-                {
-                    WriteToProfile(profile, p => p.gainSign = -1f);
-                }
-
-                EditorGUILayout.EndHorizontal();
-                EditorGUILayout.LabelField("gainSign is " + (profile != null ? profile.gainSign.ToString("+0;-0") : "-") +
-                                           ". The two buttons write the asset, so the flip survives a scene reload and " +
-                                           "the answer can be recorded in PLAYTEST_REPORT.md instead of remembered.",
+                EditorGUILayout.LabelField("An arc is drawn at the distance it measured and slides home from there, " +
+                                           "so there is no deformation gain left to flip: the old sign knob only chose which " +
+                                           "side of the reach the whole outline floated on.",
                                            EditorStyles.wordWrappedMiniLabel);
             }
 
@@ -633,11 +624,11 @@ namespace EchoMaze.EditorTools
                 float age = director.ArcClock - selected.emitTime;
                 DrawCircle(selected.origin, selected.radius, new Color(0.3f, 0.9f, 1f, 0.25f));
 
-                float carrier = ArcMath.BaseRadius(selected.radius, profile.waveSpeed, age);
-                if (ArcMath.IsAlive(carrier, profile.rKill))
-                {
-                    DrawCircle(selected.origin, carrier, new Color(0.3f, 0.9f, 1f, 0.8f));
-                }
+                // The arc as it is drawn right now: the measured surface, collapsed toward the player.
+                float drawn = ArcMath.SampleRadius(selected.dMin,
+                    ArcMath.Collapse(age, ArcMath.ArcLife(selected.radius, profile.waveSpeed, profile.rKill)),
+                    profile.rKill);
+                DrawCircle(selected.origin, drawn, new Color(0.3f, 0.9f, 1f, 0.8f));
 
                 // What the enemy heard from this same sound: the distance at which rho says a creature
                 // turns toward you. Drawing it over the reach is the only way to see whether the pair of

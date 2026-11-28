@@ -22,7 +22,6 @@ namespace EchoMaze.Tests
             profile = ScriptableObject.CreateInstance<EchoTuningProfile>();
             profile.arcsPerPing = 3;
             profile.arcInterval = 0.12f;
-            profile.innerDecay = 0.7f;
         }
 
         [TearDown]
@@ -59,15 +58,23 @@ namespace EchoMaze.Tests
         }
 
         [Test]
-        public void InnerArcs_DeformLessThanTheCarrier()
+        public void OlderArcsAreFurtherHomeThanYoungerOnes()
         {
-            float outer = ArcMath.Deformation(0, profile);
-            float middle = ArcMath.Deformation(1, profile);
-            float inner = ArcMath.Deformation(2, profile);
+            // The train is the same measurement at three points of its trip: arc 0 has travelled longest,
+            // so it is the innermost, and the newest arc is the outer edge of the field.
+            float life = ArcMath.ArcLife(6f, profile.waveSpeed, profile.rKill);
+            float age = 0.4f;
 
-            Assert.Greater(outer, middle);
-            Assert.Greater(middle, inner);
-            Assert.Greater(inner, 0f, "an inner arc that deforms nothing at all is just a circle");
+            float oldest = ArcMath.Collapse(ArcMath.ArcAge(age, 0, profile.arcInterval), life);
+            float middle = ArcMath.Collapse(ArcMath.ArcAge(age, 1, profile.arcInterval), life);
+            float newest = ArcMath.Collapse(ArcMath.ArcAge(age, 2, profile.arcInterval), life);
+
+            Assert.Greater(oldest, middle);
+            Assert.Greater(middle, newest);
+
+            float shell = 3f;
+            Assert.Less(ArcMath.SampleRadius(shell, oldest, profile.rKill),
+                        ArcMath.SampleRadius(shell, newest, profile.rKill));
         }
 
         [Test]
@@ -77,9 +84,9 @@ namespace EchoMaze.Tests
             SurfaceRead.Compute(ping, profile);
             EchoRenderer renderer = Renderer();
 
-            int outer = DrawnQuads(renderer, ping, 0, 3.0f);
-            int middle = DrawnQuads(renderer, ping, 1, 2.6f);
-            int inner = DrawnQuads(renderer, ping, 2, 2.2f);
+            int outer = DrawnQuads(renderer, ping, 0, 0f);
+            int middle = DrawnQuads(renderer, ping, 1, 0.25f);
+            int inner = DrawnQuads(renderer, ping, 2, 0.5f);
 
             Assert.Greater(outer, 0, "the arc drew nothing");
             Assert.AreEqual(outer, middle, "the gaps crawled between arcs: the eye cannot track the wave");
@@ -93,7 +100,7 @@ namespace EchoMaze.Tests
             PingRecord ping = FlatProfile(121, 3f);
             SurfaceRead.Compute(ping, profile);
 
-            int drawn = DrawnQuads(Renderer(), ping, 0, 3.0f);
+            int drawn = DrawnQuads(Renderer(), ping, 0, 0f);
             Assert.Less(drawn, ping.rayCount - 1,
                 "a flat wall with a drop chance set must come back broken, not as a full ring");
         }
@@ -105,7 +112,7 @@ namespace EchoMaze.Tests
             PingRecord ping = FlatProfile(121, 1.5f, closedRing: true);
             SurfaceRead.Compute(ping, profile);
 
-            int quads = DrawnQuads(Renderer(), ping, 0, 1.5f);
+            int quads = DrawnQuads(Renderer(), ping, 0, 0f);
             Assert.AreEqual(ping.rayCount, quads,
                 "a 360 degree pulse that does not close shows a seam the player reads as an opening");
         }
@@ -117,15 +124,45 @@ namespace EchoMaze.Tests
             PingRecord ping = FlatProfile(121, 3f);
             SurfaceRead.Compute(ping, profile);
 
-            int quads = DrawnQuads(Renderer(), ping, 0, 3.0f);
+            int quads = DrawnQuads(Renderer(), ping, 0, 0f);
             Assert.AreEqual(ping.rayCount - 1, quads,
                 "a cone must not wrap: the gap at the aim line is what says this is ahead of you, not around you");
         }
 
-        int DrawnQuads(EchoRenderer renderer, PingRecord ping, int arcIndex, float baseRadius)
+        /// <summary>
+        /// The bug this locks: a wave that ended shrank the mesh's vertex buffer, and the next wave's grow-back
+        /// never drew — the first ping of a session was visible, every ping after it was blank. The buffer and
+        /// the sub-mesh now only grow, and the index count is what ends a wave.
+        /// </summary>
+        [Test]
+        public void ASecondWaveAfterAnEmptyFrame_StillDraws()
+        {
+            profile.flatDropChance = 0f;
+            PingRecord ping = FlatProfile(121, 3f);
+            SurfaceRead.Compute(ping, profile);
+            EchoRenderer renderer = Renderer();
+
+            int first = DrawnQuads(renderer, ping, 0, 0f);
+            Assert.Greater(first, 0, "the first wave drew nothing, so the rest of this test proves nothing");
+
+            // The wave ends: one frame with no quads at all, then the next ping.
+            renderer.BeginFrame();
+            renderer.EndFrame();
+
+            int second = DrawnQuads(renderer, ping, 0, 0f);
+            Assert.AreEqual(first, second, "the second wave drew a different number of quads");
+
+            Mesh mesh = renderer.GetComponent<MeshFilter>().sharedMesh;
+            Assert.AreEqual(second * 6, (int)mesh.GetIndexCount(0),
+                "the sub-mesh has to cover the quads of this frame, not the vertex count of the buffer");
+            Assert.AreEqual(0, (int)mesh.GetIndexCount(0) % 3,
+                "a triangle list with a length that is not a multiple of three is rejected by Unity");
+        }
+
+        int DrawnQuads(EchoRenderer renderer, PingRecord ping, int arcIndex, float collapse)
         {
             renderer.BeginFrame();
-            renderer.AddArc(ping, arcIndex, baseRadius, 1f, 0f, profile);
+            renderer.AddArc(ping, arcIndex, collapse, 1f, 0f, profile);
             renderer.EndFrame();
             return renderer.LastQuadCount;
         }

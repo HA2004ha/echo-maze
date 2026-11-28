@@ -77,7 +77,12 @@ namespace EchoMaze.Levels
             BuildRooms();
             BuildExit();
 
-            player.PlaceAt(grid.WorldOfCell(spawn.x, spawn.y));
+            Vector2 spawnWorld = grid.WorldOfCell(spawn.x, spawn.y);
+            player.PlaceAt(spawnWorld);
+
+            // The session's Awake may have run before this one and read the player at its authored
+            // transform (the origin): the spawn is a fact this method owns, so it is told, not guessed.
+            session?.SetSpawn(spawnWorld);
 
             if (cameraRig != null)
             {

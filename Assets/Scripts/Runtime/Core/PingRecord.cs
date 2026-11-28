@@ -78,9 +78,15 @@ namespace EchoMaze.Core
             dMax = 0f;
         }
 
-        /// <summary>Time at which the last arc of this ping's train dies.</summary>
+        /// <summary>
+        /// Time at which the last arc of this ping's train dies. A ping that measured nothing has no train,
+        /// because there is no surface for an arc to be.
+        /// </summary>
         public float TrainSeconds(EchoTuningProfile profile) =>
-            ArcMath.TrainLife(radius, profile.waveSpeed, profile.rKill, profile.arcsPerPing, profile.arcInterval);
+            ValidSampleCount == 0
+                ? 0f
+                : ArcMath.TrainLife(radius, profile.waveSpeed, profile.rKill, profile.arcsPerPing,
+                                    profile.arcInterval);
 
         public void WriteSample(int i, float distance, float reflectivity, SurfaceKind surfaceKind, bool valid)
         {

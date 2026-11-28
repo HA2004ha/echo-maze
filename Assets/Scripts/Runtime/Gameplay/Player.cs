@@ -444,6 +444,17 @@ namespace EchoMaze.Gameplay
         /// </summary>
         public void PlaceAt(Vector2 position)
         {
+            // The level places the body from its own Awake (execution order -20), which runs before this
+            // component's. Looking the rigidbody up here is what makes the placement real at that moment:
+            // moving only the transform left the body at the scene's authored position, and Position — which
+            // reads the body — then reported the origin. That frozen origin was the checkpoint, so a death
+            // before the first sanctuary returned the player to the middle of the map, which is a wall in
+            // the corridor.
+            if (body == null)
+            {
+                body = GetComponent<Rigidbody2D>();
+            }
+
             transform.position = position;
             if (body != null)
             {

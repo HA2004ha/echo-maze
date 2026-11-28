@@ -188,14 +188,16 @@ Top left: HEALTH bar — top centre: VOICE INPUT level and SOUND RANGE — top r
 For a ray at angle θ whose hit distance is `d(θ)`, arc `k` is drawn as:
 
 ```
-r_k(θ) = R_k + A_k * (d(θ) - d_min)
+r_k(θ, t) = lerp(d(θ), r_kill, t / T_k)
 ```
 
-- `R_k`: the arc's base radius, which decreases over time — the arc travels toward the player.
-- `A_k`: the deformation amplitude, reduced for the inner (older) arcs, i.e. they fade out.
-- `d_min`: the closest hit distance in that ping.
+- `d(θ)`: the distance the ray at θ hit. At `t = 0` the arc is therefore drawn **on** the surface it came back from — the room's own outline, at the room's own distances.
+- `T_k`: the life of arc k, the time the returning front needs to cross the sound's reach (`T = (R − r_kill) / v`).
+- `r_kill`: the radius at which an arc has arrived, just outside the player.
 
-So wherever an object is nearer to the player, the arc reaches that point sooner and closer to the player, and the arc dents toward the player (a U shape). With this sign the arc genuinely feels like it is returning. **Version 1.0 of the document had the sign reversed, and the arcs looked like outgoing waves.**
+As `t` grows every sample slides along its own ray toward the player, so the whole outline converges onto the listener, and the nearer a surface is the sooner it arrives. That is what makes the arc genuinely feel like it is returning: it is the measurement, coming home. **Version 1.0 of the document had the sign reversed, and the arcs looked like outgoing waves.**
+
+*Deviation from the original write-up (`r_k = R_k + A_k (d − d_min)` with `R_k` collapsing from the sound's reach): that form drew the same outline translated outward by the reach, so in a two-metre corridor the room hung metres away from itself in the dark and only touched its own walls at the instant it faded out. The shape has to start where it was measured; there is no deformation gain left to tune.*
 
 A new arc is created at each fixed time interval after the sound (a train of nested arcs). Breakup: wherever the difference in hit distance between two adjacent rays exceeds a limit, the line breaks. On a flat surface we also drop a few random distances so it always looks incomplete. Because the shape comes from real distances, every object at every position yields a different profile, so there is no need to force symmetry by hand.
 

@@ -26,6 +26,13 @@ namespace EchoMaze.Tests.PlayMode
         EchoTuningProfile profile;
         readonly List<PingRecord> emitted = new List<PingRecord>();
 
+        /// <summary>
+        /// The numbers, copied out of the record at the moment it was emitted: a record is pooled and re-issued
+        /// by the director, so holding two references and comparing them later compares one ping with itself.
+        /// </summary>
+        readonly List<float> reachAtEmit = new List<float>();
+        readonly List<int> raysAtEmit = new List<int>();
+
         [SetUp]
         public void SetUp()
         {
@@ -37,13 +44,15 @@ namespace EchoMaze.Tests.PlayMode
             var body = new GameObject("test director");
             director = body.AddComponent<EchoDirector>();
             director.UseProfile(profile);
-            director.PingEmitted += emitted.Add;
+            director.PingEmitted += Record;
         }
 
         [TearDown]
         public void TearDown()
         {
-            director.PingEmitted -= emitted.Add;
+            director.PingEmitted -= Record;
+            reachAtEmit.Clear();
+            raysAtEmit.Clear();
             Object.Destroy(director.gameObject);
             Object.Destroy(profile);
             emitted.Clear();
@@ -94,10 +103,17 @@ namespace EchoMaze.Tests.PlayMode
             }
 
             Assert.AreEqual(2, emitted.Count, "expected one whisper and one shout");
-            Assert.Greater(emitted[1].radius, emitted[0].radius,
+            Assert.Greater(reachAtEmit[1], reachAtEmit[0],
                 "a shout has to reach further than a whisper, or loudness is decoration");
-            Assert.Greater(emitted[1].rayCount, emitted[0].rayCount,
+            Assert.Greater(raysAtEmit[1], raysAtEmit[0],
                 "and a shout has to resolve finer than a whisper");
+        }
+
+        void Record(PingRecord ping)
+        {
+            emitted.Add(ping);
+            reachAtEmit.Add(ping.radius);
+            raysAtEmit.Add(ping.rayCount);
         }
 
         /// <summary>

@@ -40,16 +40,16 @@ namespace EchoMaze.Tests
         }
 
         [Test]
-        public void Formula_MatchesGdd()
+        public void Arc_StartsOnTheMeasuredSurface()
         {
-            // r_k(theta) = R_k + A_k * (d(theta) - d_min)
-            PingRecord ping = MakePing(profile, 2f, 4f, 6f);
-            float baseRadius = 5f;
-            float gain = ArcMath.Deformation(0, profile);
+            // The defect this locks: the arc used to be the measurement translated by the ping's reach, so in
+            // a two-metre corridor the room's own outline hung metres away from the room in the dark.
+            PingRecord ping = MakePing(profile, 1.2f, 4f, 6f);
 
-            Assert.AreEqual(5f + gain * (2f - 2f), ArcMath.SampleRadius(baseRadius, gain, 2f, ping.dMin), 1e-5f);
-            Assert.AreEqual(5f + gain * (4f - 2f), ArcMath.SampleRadius(baseRadius, gain, 4f, ping.dMin), 1e-5f);
-            Assert.AreEqual(5f + gain * (6f - 2f), ArcMath.SampleRadius(baseRadius, gain, 6f, ping.dMin), 1e-5f);
+            Assert.AreEqual(1.2f, ArcMath.SampleRadius(ping.d[0], 0f, profile.rKill), 1e-5f);
+            Assert.AreEqual(4f, ArcMath.SampleRadius(ping.d[1], 0f, profile.rKill), 1e-5f);
+            Assert.AreEqual(6f, ArcMath.SampleRadius(ping.d[2], 0f, profile.rKill), 1e-5f,
+                "at emission every sample is exactly where its ray hit");
         }
 
         [Test]
@@ -58,36 +58,50 @@ namespace EchoMaze.Tests
             float previous = float.NegativeInfinity;
             for (int i = 1; i <= 20; i++)
             {
-                float radius = ArcMath.SampleRadius(4f, profile.gain0, i * 0.4f, 0.4f);
+                float radius = ArcMath.SampleRadius(i * 0.4f, 0.35f, profile.rKill);
                 Assert.Greater(radius, previous, "farther hit must sit farther out, sample " + i);
                 previous = radius;
             }
         }
 
         [Test]
-        public void NearestSurfaceSitsOnTheCarrierCircle()
+        public void EverySampleArrivesAtThePlayer()
         {
-            // With gainSign +1 the nearest hit lands exactly on R_k, so the first thing to be
-            // swallowed by the collapsing wave is what is closest to the player. That is the
-            // "returning wave" the GDD asks for; the opposite sign makes it look emitted.
-            PingRecord ping = MakePing(profile, 3f, 3f);
-            Assert.AreEqual(4.5f,
-                ArcMath.SampleRadius(4.5f, ArcMath.Deformation(0, profile), ping.d[1], ping.dMin), 1e-5f);
-            Assert.Greater(ArcMath.SampleRadius(4.5f, ArcMath.Deformation(0, profile), 8f, ping.dMin), 4.5f);
+            // Arriving is what makes it a returning wave: at full collapse the whole profile is at rKill,
+            // whichever distances it started from.
+            foreach (float distance in new[] { 0.6f, 2f, 6.5f })
+            {
+                Assert.AreEqual(profile.rKill, ArcMath.SampleRadius(distance, 1f, profile.rKill), 1e-5f);
+            }
+
+            Assert.AreEqual(profile.rKill, ArcMath.SampleRadius(6.5f, 4f, profile.rKill), 1e-5f,
+                "a collapse past 1 must clamp instead of drawing outside the room");
+            Assert.AreEqual(6.5f, ArcMath.SampleRadius(6.5f, -1f, profile.rKill), 1e-5f,
+                "and a negative one must not push the arc outwards");
+        }
+
+        [Test]
+        public void NearerSurfaceArrivesFirst()
+        {
+            // Half-way home, the near wall has covered half of its short trip and the far wall half of its
+            // long one, so the near one is closer to the player. That ordering is the read of "coming back".
+            float near = ArcMath.SampleRadius(1.5f, 0.5f, profile.rKill);
+            float far = ArcMath.SampleRadius(6f, 0.5f, profile.rKill);
+            Assert.Less(near, far);
+            Assert.AreEqual((1.5f + profile.rKill) * 0.5f, near, 1e-5f);
         }
 
         [Test]
         public void CollapsesToOrigin_AsAgeGrows()
         {
             float radius0 = 9f;
-            float age = 0f;
-            float life = (radius0 - profile.rKill) / profile.waveSpeed;
+            float life = ArcMath.ArcLife(radius0, profile.waveSpeed, profile.rKill);
 
-            Assert.IsTrue(ArcMath.IsAlive(ArcMath.BaseRadius(radius0, profile.waveSpeed, age), profile.rKill));
-            Assert.IsTrue(ArcMath.IsAlive(ArcMath.BaseRadius(radius0, profile.waveSpeed, life * 0.99f), profile.rKill));
-            Assert.IsFalse(ArcMath.IsAlive(ArcMath.BaseRadius(radius0, profile.waveSpeed, life), profile.rKill),
-                "the arc must die exactly when its carrier radius reaches rKill");
-            Assert.IsFalse(float.IsNaN(ArcMath.BaseRadius(radius0, profile.waveSpeed, life * 2f)));
+            Assert.AreEqual(0f, ArcMath.Collapse(0f, life), 1e-5f);
+            Assert.AreEqual(0.5f, ArcMath.Collapse(life * 0.5f, life), 1e-5f);
+            Assert.AreEqual(1f, ArcMath.Collapse(life, life), 1e-5f, "arrived exactly at the end of its life");
+            Assert.AreEqual(1f, ArcMath.Collapse(life * 3f, life), 1e-5f, "and no further");
+            Assert.AreEqual(1f, ArcMath.Collapse(0.2f, 0f), "a zero life is already home");
         }
 
         [Test]
@@ -103,26 +117,6 @@ namespace EchoMaze.Tests
             {
                 Assert.IsFalse(ArcMath.HasReflection(ping, i), "a missed ray is no information, not a far surface");
             }
-        }
-
-        [Test]
-        public void GainSign_FlipsDeformation()
-        {
-            profile.gainSign = 1f;
-            float positive = ArcMath.Deformation(0, profile);
-            profile.gainSign = -1f;
-            float negative = ArcMath.Deformation(0, profile);
-
-            Assert.AreEqual(-positive, negative, 1e-6f);
-            Assert.Greater(ArcMath.SampleRadius(4f, positive, 7f, 2f), ArcMath.SampleRadius(4f, negative, 7f, 2f));
-        }
-
-        [Test]
-        public void InnerArcsDeformLess()
-        {
-            profile.innerDecay = 0.8f;
-            Assert.Greater(ArcMath.Deformation(0, profile), ArcMath.Deformation(3, profile));
-            Assert.Greater(ArcMath.Deformation(3, profile), ArcMath.Deformation(9, profile));
         }
 
         [Test]
@@ -167,32 +161,19 @@ namespace EchoMaze.Tests
         }
 
         [Test]
-        public void EmissionPulse_NeverOvertakesTheReturningCarrier()
+        public void EmissionPulse_TravelsFromThePlayerToTheNearestSurface()
         {
             profile.emissionPulseSeconds = 0.16f;
 
-            // Checked at both ends of the reach range: a whisper's carrier is small, so its outward
-            // cue has to be clamped by the carrier instead of running through it.
-            foreach (float loudness in new[] { 0f, 0.7f, 1f })
+            // The cue is the outbound half of the sound: it has to leave the player and stop on the nearest
+            // surface the fan measured. A cue that runs past that surface points at nothing.
+            foreach (float nearest in new[] { 0.6f, 2f, 6f })
             {
-                float radius0 = ArcMath.PingRadius(loudness, profile);
-                float life = (radius0 - profile.rKill) / profile.waveSpeed;
-
-                for (int step = 0; step <= 20; step++)
-                {
-                    float age = life * step / 20f;
-                    float carrier = ArcMath.BaseRadius(radius0, profile.waveSpeed, age);
-                    float pulse = ArcMath.EmissionRadius(age, profile.waveSpeed, carrier);
-
-                    Assert.LessOrEqual(pulse, carrier,
-                        "the outward cue must stay inside the returning arc (loudness " + loudness + ", age " + age + ")");
-
-                    if (ArcMath.HasEmissionPulse(age, profile) && age > 0f)
-                    {
-                        Assert.Greater(pulse, 0f, "a live cue must be visible");
-                        Assert.Greater(ArcMath.EmissionAlpha(age, profile), 0f);
-                    }
-                }
+                Assert.AreEqual(0f, ArcMath.EmissionRadius(0f, profile.waveSpeed, nearest), 1e-5f,
+                    "the cue starts at the player");
+                Assert.LessOrEqual(ArcMath.EmissionRadius(0.05f, profile.waveSpeed, nearest), nearest + 1e-5f);
+                Assert.AreEqual(nearest, ArcMath.EmissionRadius(5f, profile.waveSpeed, nearest), 1e-5f,
+                    "once it has reached the surface it stays on it instead of running into the dark");
             }
 
             Assert.IsFalse(ArcMath.HasEmissionPulse(profile.emissionPulseSeconds * 2f, profile));
@@ -202,6 +183,8 @@ namespace EchoMaze.Tests
             Assert.IsFalse(ArcMath.HasEmissionPulse(0.01f, profile), "zero seconds disables the cue entirely");
             Assert.AreEqual(0f, ArcMath.EmissionAlpha(0.01f, profile), 1e-6f);
         }
+
+
 
         [Test]
         public void PingRecordReuseResetsTrackedExtremes()

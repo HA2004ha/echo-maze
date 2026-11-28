@@ -8,10 +8,11 @@ namespace EchoMaze.Core
         void BeginFrame();
 
         /// <summary>
-        /// Draw one arc of a ping's train. time is the clock the creature shimmer reads, so the renderer
-        /// never needs a MonoBehaviour of its own to animate.
+        /// Draw one arc of a ping's train. <paramref name="collapse"/> is 0 at emission — the arc sits on the
+        /// surface it measured — and 1 when it has arrived at the player. <paramref name="time"/> is the clock
+        /// the creature shimmer reads, so the renderer never needs a MonoBehaviour of its own to animate.
         /// </summary>
-        void AddArc(PingRecord ping, int arcIndex, float baseRadius, float alpha, float time,
+        void AddArc(PingRecord ping, int arcIndex, float collapse, float alpha, float time,
                     EchoTuningProfile profile);
 
         /// <summary>

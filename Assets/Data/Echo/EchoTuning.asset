@@ -21,9 +21,6 @@ MonoBehaviour:
   waveSpeed: 7
   rKill: 0.35
   emissionPulseSeconds: 0.16
-  gain0: 1
-  gainSign: 1
-  innerDecay: 1
   alphaCurve:
     serializedVersion: 2
     m_Curve:
