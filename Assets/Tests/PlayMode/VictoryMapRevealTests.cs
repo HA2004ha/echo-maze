@@ -293,7 +293,11 @@ namespace EchoMaze.Tests.PlayMode
                 exit.Interact(player);
                 var view = Object.FindAnyObjectByType<VictoryMapView>();
                 Assert.IsNotNull(view);
+                Assert.IsNotNull(view.Map.canvasRenderer,
+                    "the map graphic has no CanvasRenderer, so it would draw an empty atlas");
                 Assert.Greater(view.Map.ShapeCount, 20);
+                Assert.Greater(view.Map.FloorCells, 40,
+                    "the end map must draw the level's floor, not only its furniture");
                 float deadline = Time.realtimeSinceStartup + 5f;
                 while (!view.IsReady && Time.realtimeSinceStartup < deadline) yield return null;
                 Assert.IsTrue(view.IsReady);

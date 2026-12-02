@@ -7,6 +7,14 @@ using UnityEngine.UI;
 
 namespace EchoMaze.UI
 {
+    /// <summary>
+    /// The level drawn as a plan, revealed after a win.
+    ///
+    /// The CanvasRenderer requirement is not decoration: unlike <see cref="Text"/> and <see cref="Image"/>,
+    /// a custom <see cref="MaskableGraphic"/> does not inherit it, and a graphic added without one silently
+    /// submits no geometry — the atlas frame and its labels appear over an empty black map.
+    /// </summary>
+    [RequireComponent(typeof(CanvasRenderer))]
     public sealed class VictoryMapGraphic : MaskableGraphic
     {
         public static readonly Color Paper = new Color32(8, 12, 16, 255);
@@ -32,13 +40,24 @@ namespace EchoMaze.UI
         public Bounds MapBounds { get; private set; }
         public int ShapeCount => shapes.Count;
 
+        /// <summary>
+        /// Floor cells actually drawn. Zero means the map found no grid, which is what happened when the
+        /// lookup asked for <c>MazeLevel</c> and the chapter was built by <c>RoomLevel</c>: the frame and
+        /// loose symbols still drew, so a shape count alone looked healthy.
+        /// </summary>
+        public int FloorCells { get; private set; }
+
         public void Capture(Camera camera, Player player)
         {
             worldCamera = camera;
             raycastTarget = false;
             shapes.Clear();
+            FloorCells = 0;
             var surfaces = FindObjectsByType<EchoSurface>(FindObjectsSortMode.None);
-            var maze = FindAnyObjectByType<MazeLevel>();
+            // Every chapter builds from the same MazeGrid, whether it came from an ASCII file (chapter I)
+            // or a room graph (II–X); both derive from GridLevel. Asking for MazeLevel alone left the
+            // room chapters with no grid here, which drew the frame and loose symbols but no map.
+            var level = FindAnyObjectByType<GridLevel>();
             Bounds bounds = new Bounds(player != null ? (Vector3)player.Position : Vector3.zero, Vector3.zero);
             bool found = false;
             foreach (EchoSurface surface in surfaces)
@@ -49,14 +68,14 @@ namespace EchoMaze.UI
                 if (!found) { bounds = collider.bounds; found = true; }
                 else bounds.Encapsulate(collider.bounds);
             }
-            if (maze != null && maze.Grid != null)
-                bounds = new Bounds(Vector3.zero, new Vector3(maze.Grid.Width, maze.Grid.Height) * maze.CellSize);
+            if (level != null && level.Grid != null)
+                bounds = new Bounds(Vector3.zero, new Vector3(level.Grid.Width, level.Grid.Height) * level.CellSize);
             foreach (Hollow hollow in FindObjectsByType<Hollow>(FindObjectsSortMode.None))
                 bounds.Encapsulate(hollow.Area);
             foreach (LevelExit exit in FindObjectsByType<LevelExit>(FindObjectsSortMode.None))
                 bounds.Encapsulate(exit.transform.position);
             MapBounds = bounds;
-            float unit = maze != null ? maze.CellSize : 1f;
+            float unit = level != null ? level.CellSize : 1f;
 
             Box((Vector2)bounds.center + Vector2.down * unit * 0.12f,
                 (Vector2)bounds.size + Vector2.one * unit * 0.8f, unit * 0.3f,
@@ -64,13 +83,16 @@ namespace EchoMaze.UI
             Box(bounds.center, (Vector2)bounds.size + Vector2.one * unit * 0.8f,
                 unit * 0.3f, new Color32(24, 30, 32, 255));
 
-            if (maze != null && maze.Grid != null)
+            if (level != null && level.Grid != null)
             {
-                for (int y = 0; y < maze.Grid.Height; y++)
-                    for (int x = 0; x < maze.Grid.Width; x++)
-                        if (!maze.Grid.IsWall(x, y))
-                            Box(maze.Grid.WorldOfCell(x, y), Vector2.one * unit * 0.94f,
+                for (int y = 0; y < level.Grid.Height; y++)
+                    for (int x = 0; x < level.Grid.Width; x++)
+                        if (!level.Grid.IsWall(x, y))
+                        {
+                            Box(level.Grid.WorldOfCell(x, y), Vector2.one * unit * 0.94f,
                                 unit * 0.08f, new Color32(16, 22, 26, 255));
+                            FloorCells++;
+                        }
             }
 
             foreach (NoisyFloor floor in FindObjectsByType<NoisyFloor>(FindObjectsSortMode.None))
@@ -147,8 +169,8 @@ namespace EchoMaze.UI
                 else
                     for (int i = -1; i <= 1; i++) Disc(p + direction * i * unit * 0.15f, unit * 0.035f, Amber);
             }
-            if (maze != null && maze.Grid != null && maze.Grid.FindFirst(MazeGrid.Spawn, out Vector2Int spawn))
-                Ring(maze.Grid.WorldOfCell(spawn.x, spawn.y), unit * 0.23f, unit * 0.045f, Blue);
+            if (level != null && level.Grid != null && level.Grid.FindFirst(MazeGrid.Spawn, out Vector2Int spawn))
+                Ring(level.Grid.WorldOfCell(spawn.x, spawn.y), unit * 0.23f, unit * 0.045f, Blue);
             foreach (LevelExit exit in FindObjectsByType<LevelExit>(FindObjectsSortMode.None))
             {
                 Vector2 p = exit.transform.position;

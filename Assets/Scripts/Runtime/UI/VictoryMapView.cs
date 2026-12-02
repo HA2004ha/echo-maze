@@ -72,6 +72,9 @@ namespace EchoMaze.UI
             RectTransform background = Element("Paper", root.transform, Vector2.zero, Vector2.one);
             background.gameObject.AddComponent<Image>().color = VictoryMapGraphic.Paper;
             RectTransform drawing = Element("Revealed geometry", root.transform, Vector2.zero, Vector2.one);
+            // Add the renderer before the graphic: Graphic caches its CanvasRenderer when it is added, so
+            // one inserted afterwards is invisible to it. The attribute on the type covers other paths.
+            drawing.gameObject.AddComponent<CanvasRenderer>();
             map = drawing.gameObject.AddComponent<VictoryMapGraphic>();
             map.Capture(worldCamera, player);
             RectTransform chromeRoot = Element("Atlas labels", root.transform, Vector2.zero, Vector2.one);
