@@ -1,31 +1,39 @@
 # Levels — the ten chapters, three trials, and how to add the next one
 
 The run is **ten chapters**, from a room with nothing in it to the sump, plus **three trials** outside the
-ladder. Every room is a text file; the scene that plays it is generated. This document is the part that has
+ladder. Every room comes from a file the scene builder turns into colliders: chapters II–X are room graphs,
+chapter I is an ASCII hedge maze. This document is the part that has
 to survive a half-finished branch: what is written by hand, what is generated, and the commands that rebuild
 everything. The per-room admin pack is [LEVELS/README.md](LEVELS/README.md), with one page per room in
 English and Persian.
 
 - The story, the order, the difficulty and the map of each chapter: `Assets/Scripts/Runtime/Gameplay/ChapterStory.cs`
 - The trials: `TrialCatalog` in the same file
-- The maps: `Assets/Data/Levels/LevelNN_*.txt` and `TrialNN_*.txt`
-- The generator for a first draft of a map: `Tools/level_forge.py`
+- The maps: `Assets/Data/Levels/LevelNN_*.json` (II–X), `Level01_Maze.txt`, `TrialNN_*.txt`
+- The generators: `Tools/room_forge.py` (room graphs) and `Tools/level_forge.py` (ASCII first drafts)
+- The validator for room graphs: `Tools/check_rooms.py`
 - The scene builder: `Assets/Scripts/Editor/ChapterSceneSetup.cs`
+
+> **Chapters II–X are rooms now.** They are **interconnected rooms joined by corridors** (a
+> room-graph, still maze-like), built from a per-level JSON by the `RoomLevel` runtime builder and
+> rasterized into the same `MazeGrid` chapter I uses. Chapter I the maze stays a pure ASCII hedge maze;
+> the `level_forge.py` / `.txt` path is retired for II–X and those nine grids are deleted. The plan and
+> the shipped schema/tooling are in [LEVELS/ROOM_GENERATION.md](LEVELS/ROOM_GENERATION.md).
 
 ## The ladder
 
 | # | scene | room | grid | size | camera | shares it | grade |
 |---|-------|------|------|------|--------|-----------|-------|
 | I | `Level01_Maze` | the maze | `Level01_Maze.txt` | — | 6 | nothing | tutorial |
-| II | `Level02_Corridor` | the corridor | `Level02_Corridor.txt` | 21×13 | 6 | one crawler, glass, hollow, sanctuary | easy |
-| III | `Level03_FloodedWing` | the flooded wing | `Level03_FloodedWing.txt` | 21×13 | 6 | glass, hollow, sanctuary | easy |
-| IV | `Level04_ListeningRoom` | the listening room | `Level04_ListeningRoom.txt` | 21×15 | 6 | crawler, hollow, glass | medium |
-| V | `Level05_SumpStairs` | the sump stairs | `Level05_SumpStairs.txt` | 23×15 | 6 | crawler, 2 doors | medium |
-| VI | `Level06_BoilerRun` | the boiler run | `Level06_BoilerRun.txt` | 25×17 | 6 | crawler, 2 sanctuaries, glass | medium |
-| VII | `Level07_DryWell` | the dry well | `Level07_DryWell.txt` | 25×17 | 6 | crawler, 2 hollows | hard |
-| VIII | `Level08_ColdStore` | the cold store | `Level08_ColdStore.txt` | 27×19 | 6 | crawler, 3 doors | hard |
-| IX | `Level09_Floodgate` | the floodgate | `Level09_Floodgate.txt` | 29×19 | 6 | crawler, 3 doors, glass floor | hard |
-| X | `Level10_Sump` | the sump | `Level10_Sump.txt` | 31×21 | 6 | crawler, 2 hollows, 3 doors | brutal |
+| II | `Level02_Corridor` | the corridor | `Level02_Corridor.json` | 27×18 | auto | one crawler, sanctuary, hollow, box | easy |
+| III | `Level03_FloodedWing` | the flooded wing | `Level03_FloodedWing.json` | 26×18 | auto | glass, sanctuary, box | easy |
+| IV | `Level04_ListeningRoom` | the listening room | `Level04_ListeningRoom.json` | 28×27 | auto | crawler, sanctuary, hollow, glass, box | medium |
+| V | `Level05_SumpStairs` | the sump stairs | `Level05_SumpStairs.json` | 27×27 | auto | crawler, sanctuary, glass, box | medium |
+| VI | `Level06_BoilerRun` | the boiler run | `Level06_BoilerRun.json` | 37×17 | auto | crawler, sanctuary, valve, glass, two noise zones | medium |
+| VII | `Level07_DryWell` | the dry well | `Level07_DryWell.json` | 37×17 | auto | crawler, sanctuary, two hollows, glass | hard |
+| VIII | `Level08_ColdStore` | the cold store | `Level08_ColdStore.json` | 27×27 | auto | crawler, sanctuary, valve, glass, three boxes | hard |
+| IX | `Level09_Floodgate` | the floodgate | `Level09_Floodgate.json` | 38×28 | auto | crawler, sanctuary, valve, glass, noise zone, hollow | hard |
+| X | `Level10_Sump` | the sump | `Level10_Sump.json` | 37×28 | auto | crawler, two sanctuaries, valve, glass, noise zone, hollow | brutal |
 
 Difficulty climbs in one direction only; `ChapterLevelTests.TheLadder_OnlyEverGetsHarder` fails the suite if a
 new chapter is inserted out of order.
@@ -56,16 +64,18 @@ The budget is `LanternStock`, pure and EditMode-tested; the spending is `Lantern
 
 ## Adding a chapter — three edits
 
-1. **Make the map.** Either copy a `.txt` beside the others and draw it, or ask the forge for a first draft:
+1. **Make the map.** For a room chapter, add a brief to `Tools/room_forge.py` (seed, lattice size, room
+   count, loops, content) and run it, or hand-author the JSON beside the others:
 
-   ```
-   python3 Tools/level_forge.py --out Assets/Data/Levels/Level11_Cistern.txt \
-       --size 31x21 --seed 11 --doors 3 --glass 6 --sanctuaries 1 --hollows 2 --crawler
+   ```sh
+   python3 Tools/room_forge.py
+   python3 Tools/check_rooms.py
    ```
 
-   It carves a perfect maze, opens it into loops, puts the exit behind a door, places the threats, and then
-   *validates* its own output: it refuses to write a map the player cannot finish. What it writes is a first
-   draft by design — open it and move one wall.
+   The generator builds a seeded spanning tree over a coarse room lattice, prunes it to the chapter's room
+   count, adds safe loops, assigns content per room, and validates its own output. The committed JSON is the
+   artefact; hand-edits are checked by the same validator. For an ASCII map (chapter I or a special room),
+   copy a `.txt` and draw it, or ask `Tools/level_forge.py` for a first draft.
 
 2. **Add one entry** to `chapters` in `ChapterStory.cs`, in the position the chapter is played:
 
@@ -76,7 +86,8 @@ The budget is `LanternStock`, pure and EditMode-tested; the spending is `Lantern
        "the sentence that leads into the next room",
        "what the room leaves behind once it has been walked",
        ChapterDifficulty.Hard, "one line naming what shares the room",
-       "Assets/Data/Levels/Level11_Cistern.txt"),
+       archetype: LevelArchetype.Rooms,
+       roomPath: "Assets/Data/Levels/Level11_Cistern.json"),
    ```
 
    Nothing else needs to know the chapter exists: the flow's order, the build scene list, the story page's

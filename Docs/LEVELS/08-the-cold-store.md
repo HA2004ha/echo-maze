@@ -5,13 +5,13 @@
 |---|---|
 | scene | `Level08_ColdStore` |
 | kind | story chapter |
-| archetype | Maze |
+| archetype | Rooms |
 | grade | hard |
-| grid | 27 × 19 |
-| camera size | 6 |
+| grid | 27 × 27 (rasterized) |
+| camera size | auto (room director) |
 | lamps | 3 |
 | threat | a crawler among racks where nothing echoes twice the same way |
-| map / build | `Assets/Data/Levels/Level08_ColdStore.txt` |
+| map / build | `Assets/Data/Levels/Level08_ColdStore.json` |
 
 ## Design intent / هدف طراحی
 Three doors and a rack maze. The player must decide which doors to open and which to leave closed as a barrier.
@@ -19,55 +19,22 @@ Three doors and a rack maze. The player must decide which doors to open and whic
 **فارسی:** سه در و یک انبار قفسه‌ای. بازیکن باید تصمیم بگیرد کدام درها را باز کند و کدام را به عنوان سد ببندد. شکاف قفسه‌ها باید حداقل یک سلول باشد.
 
 ## Map / نقشه
-```text
-###################.#######
-#ED...........#..G#.......#
-#######.#####.#.#.#####.###
-#.#...#.#.....#G#.....#...#
-#.#.#.#.#####.#.#####.#.#.#
-#.#.#...#...#.#...#.#.#.#.#
-#.#.#####.#.#.###.#.#.#.#.#
-#.#.......#.#.#...#.#.#.#.#
-#.#########.#.#.###.#.###.#
-#.........#.#.C.#...#...#.#
-#########.#.#####.#.###h#.#
-#...D.#...#.#...#.#.....#.#
-#.#.#.#.###.#.###.#######.#
-#.#.......#S#.........#...#
-#########.#.#########.###.#
-#.G.#...#....D......#....G#
-#.#.#.#.###########.#####.#
-P.#...#......GG.....#.....#
-###########################
-```
 
-**Markers / نشانه‌ها**
+The level is a room graph in `Assets/Data/Levels/Level08_ColdStore.json` (seed `8`). `Tools/room_forge.py` generates it and `RoomRasterizer` turns it into the grid the game builds; open **Tools ▸ Echo Maze ▸ Level Studio** for the current preview.
 
-| marker | meaning | cell (x, y from bottom-left) |
-|---|---|---|
-| `P` | player spawn | (0, 1) |
-| `G` | glass | (13, 1) |
-| `G` | glass | (14, 1) |
-| `G` | glass | (2, 3) |
-| `D` | door | (13, 3) |
-| `G` | glass | (25, 3) |
-| `S` | sanctuary | (11, 5) |
-| `D` | door | (4, 7) |
-| `h` | hollow | (23, 8) |
-| `C` | crawler spawn | (14, 9) |
-| `G` | glass | (15, 15) |
-| `E` | exit | (1, 17) |
-| `D` | door | (2, 17) |
-| `G` | glass | (17, 17) |
+- start `M`, goal `O`.
+- rooms: `A` passage 4×5, `B` hub 6×5, `F` passage 4×5, `H` hub 6×5, `I` hub 6×5, `K` hub 5×6, `M` entrance 5×5, `O` goal 6×5, `Q` passage 4×5.
+- corridors: `M`–`H` (door at M), `Q`–`O` (locked door at O), `F`–`K`, `B`–`A` (door at B), `H`–`I`, `B`–`F`, `K`–`Q`, `I`–`B`, `I`–`K`, `A`–`H`.
+- content: crawler in `A` (beats A, A, A); sanctuary in `H`; valve in `H`; glass in `Q`; box in `B`; box in `I`; box in `K`.
 
 ## Route for the admin / مسیر پیشنهادی
 The racks form a grid; use the pillars and boxes to break line of sight. The three doors are all on the route to the exit.
 
 ## Admin editing / ویرایش توسط ادمین
-Edit `Level08_ColdStore.txt`. Keep the rack gaps at least one cell wide and the doors on the route.
+Edit `Assets/Data/Levels/Level08_ColdStore.json`, or change the seed/brief in `Tools/room_forge.py` and run `python3 Tools/room_forge.py`. Then run `python3 Tools/check_rooms.py`.
 
 1. Edit the map or scene builder named above.
-2. Keep `P` and `E` on floor, and make the exit unreachable while its door is closed.
+2. Keep the exit unreachable with its door closed; the gate is a real lock, not decoration.
 3. Rebuild only the scenes:
 
 ```
@@ -84,9 +51,9 @@ Or use **Tools ▸ Echo Maze ▸ Build Everything** for the full rebuild.
 - Resonance thresholds: `MazeLevel.BuildResonance`.
 
 ## Acceptance / پذیرش
-- [ ] The map parses and `P`/`E` exist.
+- [ ] `python3 Tools/check_rooms.py` passes for this chapter.
 - [ ] The exit is unreachable with every door closed (for a gated room).
-- [ ] Every `C`, `c`, `h`, `S`, `G`, `R`, `Z`, `V` is on reachable floor.
+- [ ] Every content room exists and every crawler beat stays inside its room.
 - [ ] The room has a loop, a hiding option, and a door or a hollow within about 20–30 seconds of travel.
 - [ ] The scene builds and the EditMode suite is green.
 - [ ] کپچر نهایی از بازیکن گرفته شده و مسیر بدون راهنما قابل انجام است.

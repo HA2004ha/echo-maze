@@ -5,13 +5,13 @@
 |---|---|
 | scene | `Level10_Sump` |
 | kind | story chapter |
-| archetype | Maze |
+| archetype | Rooms |
 | grade | brutal |
-| grid | 31 × 21 |
-| camera size | 6 |
+| grid | 37 × 28 (rasterized) |
+| camera size | auto (room director) |
 | lamps | 3 |
 | threat | a crawler in the sump, one sanctuary, and the longest walk in the game |
-| map / build | `Assets/Data/Levels/Level10_Sump.txt` |
+| map / build | `Assets/Data/Levels/Level10_Sump.json` |
 
 ## Design intent / هدف طراحی
 The last story room. The longest walk, the most doors, and the final light that is not a lantern.
@@ -19,58 +19,22 @@ The last story room. The longest walk, the most doors, and the final light that 
 **فارسی:** آخرین اتاق داستان: طولانی‌ترین مسیر، بیشترین درها و نوری که فانوس نیست. sanctuary را حذف نکن و میان‌بر به خروج اضافه نکن.
 
 ## Map / نقشه
-```text
-#############.#################
-#E#.........#...............#.#
-#D#.#####.#.#####.#.###.###.#.#
-#.#.#.....#.......#G..#.#...#.#
-#.#.#.###############.#.#.#.#.#
-#...#.#.......#.....#.#...#...#
-#G###.#.#####.#.###.#.###.###.#
-#.#...#.#...#.#.#...#...#.#...#
-#.#.#####.#G#.#.#.#####.#.#.###
-#.#.......#.#.#.#.....#...#.D.#
-#h#######.#.#.#.#####.#######C#
-#...#...#.#.#...#...#...#.....#
-#.###.#.###.#.#####.###.#.#####
-#.#...#.....#.......#...#...#h#
-#.#.###############.#.#####.#.#
-#...G.S...#.......#.#....D..#.#
-#####.###.#.#######.#########.#
-#...#..G#.#...#...#.#.......#.#
-#.#.#####.#.#.#.#.#.###.###.#.#
-#P#...G...#.....#.......#.....#
-###############################
-```
 
-**Markers / نشانه‌ها**
+The level is a room graph in `Assets/Data/Levels/Level10_Sump.json` (seed `10`). `Tools/room_forge.py` generates it and `RoomRasterizer` turns it into the grid the game builds; open **Tools ▸ Echo Maze ▸ Level Studio** for the current preview.
 
-| marker | meaning | cell (x, y from bottom-left) |
-|---|---|---|
-| `P` | player spawn | (1, 1) |
-| `G` | glass | (6, 1) |
-| `G` | glass | (7, 3) |
-| `G` | glass | (4, 5) |
-| `S` | sanctuary | (6, 5) |
-| `D` | door | (25, 5) |
-| `h` | hollow | (29, 7) |
-| `h` | hollow | (1, 10) |
-| `C` | crawler spawn | (29, 10) |
-| `D` | door | (28, 11) |
-| `G` | glass | (11, 12) |
-| `G` | glass | (1, 14) |
-| `G` | glass | (19, 17) |
-| `D` | door | (1, 18) |
-| `E` | exit | (1, 19) |
+- start `Q`, goal `A`.
+- rooms: `A` goal 5×6, `B` passage 5×4, `F` hub 6×5, `H` alcove 4×4, `I` passage 4×5, `K` passage 4×4, `M` hub 6×6, `O` passage 4×5, `Q` entrance 5×5, `T` hub 6×5, `U` hub 5×6, `W` passage 5×5.
+- corridors: `Q`–`I` (door at Q), `K`–`T` (door at K), `O`–`M`, `B`–`A` (locked door at A), `W`–`O`, `I`–`K`, `M`–`F`, `F`–`H`, `T`–`U` (door at T), `F`–`B`, `U`–`W`, `U`–`M`, `Q`–`T`.
+- content: crawler in `I` (beats I, I, I); sanctuary in `T`; sanctuary in `F`; valve in `T`; glass in `B`; glass in `I`; noise in `K`; hollow in `O`; box in `M`; box in `U`.
 
 ## Route for the admin / مسیر پیشنهادی
 Find the sanctuary in the middle of the descent. The three doors are on the route to the exit; the last stretch is open floor and a crawler.
 
 ## Admin editing / ویرایش توسط ادمین
-Edit `Level10_Sump.txt`. This is the final room: do not add a shortcut to the exit and do not remove the single sanctuary.
+Edit `Assets/Data/Levels/Level10_Sump.json`, or change the seed/brief in `Tools/room_forge.py` and run `python3 Tools/room_forge.py`. Then run `python3 Tools/check_rooms.py`.
 
 1. Edit the map or scene builder named above.
-2. Keep `P` and `E` on floor, and make the exit unreachable while its door is closed.
+2. Keep the exit unreachable with its door closed; the gate is a real lock, not decoration.
 3. Rebuild only the scenes:
 
 ```
@@ -87,9 +51,9 @@ Or use **Tools ▸ Echo Maze ▸ Build Everything** for the full rebuild.
 - Resonance thresholds: `MazeLevel.BuildResonance`.
 
 ## Acceptance / پذیرش
-- [ ] The map parses and `P`/`E` exist.
+- [ ] `python3 Tools/check_rooms.py` passes for this chapter.
 - [ ] The exit is unreachable with every door closed (for a gated room).
-- [ ] Every `C`, `c`, `h`, `S`, `G`, `R`, `Z`, `V` is on reachable floor.
+- [ ] Every content room exists and every crawler beat stays inside its room.
 - [ ] The room has a loop, a hiding option, and a door or a hollow within about 20–30 seconds of travel.
 - [ ] The scene builds and the EditMode suite is green.
 - [ ] کپچر نهایی از بازیکن گرفته شده و مسیر بدون راهنما قابل انجام است.

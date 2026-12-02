@@ -5,13 +5,13 @@
 |---|---|
 | scene | `Level07_DryWell` |
 | kind | story chapter |
-| archetype | Maze |
+| archetype | Rooms |
 | grade | hard |
-| grid | 25 × 17 |
-| camera size | 6 |
+| grid | 37 × 17 (rasterized) |
+| camera size | auto (room director) |
 | lamps | 3 |
 | threat | a crawler, and hollows that only hide a quiet step |
-| map / build | `Assets/Data/Levels/Level07_DryWell.txt` |
+| map / build | `Assets/Data/Levels/Level07_DryWell.json` |
 
 ## Design intent / هدف طراحی
 The first hard room. Its two hollows are close enough to be tempting, but a loud ping inside one breaks cover.
@@ -19,51 +19,22 @@ The first hard room. Its two hollows are close enough to be tempting, but a loud
 **فارسی:** اولین اتاق سخت. دو hollow آن نزدیک و وسوسه‌انگیز هستند، اما ping بلند داخل hollow پوشش را می‌شکند. مسیر خروج در انتهای چاه است.
 
 ## Map / نقشه
-```text
-#########################
-#ED.........#...#.......#
-#######.#####.#.#.###.#.#
-#.....#.......#...#...#.#
-###.#####G#########.###.#
-#.#.#...#.....#...#.#...#
-#.#.#.#.#####.#.#.#.#.###
-#...#h#..G#....G#.#.#...#
-#.###C###.#.#.#####.###D#
-#.#...#...#...#...S.#...#
-#.#.###.#######.#####.###
-#.....#h........#...#...#
-###.#.#############.###.#
-#...#...#.....#.....#...#
-#.###.#.#.#.###.#.###.###
-#P#....G..#.....#.......#
-#########################
-```
 
-**Markers / نشانه‌ها**
+The level is a room graph in `Assets/Data/Levels/Level07_DryWell.json` (seed `7`). `Tools/room_forge.py` generates it and `RoomRasterizer` turns it into the grid the game builds; open **Tools ▸ Echo Maze ▸ Level Studio** for the current preview.
 
-| marker | meaning | cell (x, y from bottom-left) |
-|---|---|---|
-| `P` | player spawn | (1, 1) |
-| `G` | glass | (7, 1) |
-| `h` | hollow | (7, 5) |
-| `S` | sanctuary | (18, 7) |
-| `C` | crawler spawn | (5, 8) |
-| `D` | door | (23, 8) |
-| `h` | hollow | (5, 9) |
-| `G` | glass | (9, 9) |
-| `G` | glass | (15, 9) |
-| `G` | glass | (9, 12) |
-| `E` | exit | (1, 15) |
-| `D` | door | (2, 15) |
+- start `I`, goal `M`.
+- rooms: `A` passage 5×5, `B` hub 6×6, `F` passage 4×5, `H` passage 5×5, `I` entrance 5×5, `K` passage 4×4, `M` goal 5×5, `O` passage 4×5.
+- corridors: `O`–`M` (door at M), `B`–`A`, `H`–`O` (door at O), `I`–`K` (door at I), `B`–`F`, `F`–`H`, `K`–`B`, `I`–`A`.
+- content: crawler in `K` (beats K, K, K); sanctuary in `B`; glass in `H`; hollow in `K`; hollow in `F`; box in `A`.
 
 ## Route for the admin / مسیر پیشنهادی
 Find the hollows before the crawler finds you. The exit door is at the far end; cross the open well only after a patrol passes.
 
 ## Admin editing / ویرایش توسط ادمین
-Edit `Level07_DryWell.txt`. A hollow that is too safe makes the room trivial; keep it near the patrol route.
+Edit `Assets/Data/Levels/Level07_DryWell.json`, or change the seed/brief in `Tools/room_forge.py` and run `python3 Tools/room_forge.py`. Then run `python3 Tools/check_rooms.py`.
 
 1. Edit the map or scene builder named above.
-2. Keep `P` and `E` on floor, and make the exit unreachable while its door is closed.
+2. Keep the exit unreachable with its door closed; the gate is a real lock, not decoration.
 3. Rebuild only the scenes:
 
 ```
@@ -80,9 +51,9 @@ Or use **Tools ▸ Echo Maze ▸ Build Everything** for the full rebuild.
 - Resonance thresholds: `MazeLevel.BuildResonance`.
 
 ## Acceptance / پذیرش
-- [ ] The map parses and `P`/`E` exist.
+- [ ] `python3 Tools/check_rooms.py` passes for this chapter.
 - [ ] The exit is unreachable with every door closed (for a gated room).
-- [ ] Every `C`, `c`, `h`, `S`, `G`, `R`, `Z`, `V` is on reachable floor.
+- [ ] Every content room exists and every crawler beat stays inside its room.
 - [ ] The room has a loop, a hiding option, and a door or a hollow within about 20–30 seconds of travel.
 - [ ] The scene builds and the EditMode suite is green.
 - [ ] کپچر نهایی از بازیکن گرفته شده و مسیر بدون راهنما قابل انجام است.
