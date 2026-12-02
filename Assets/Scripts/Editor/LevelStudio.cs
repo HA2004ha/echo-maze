@@ -77,7 +77,8 @@ namespace EchoMaze.EditorTools
             EditorGUILayout.LabelField("Archetype", story.Archetype.ToString());
             EditorGUILayout.LabelField("Grade", story.Grade);
             EditorGUILayout.LabelField("Goal seconds", story.GoalSeconds.ToString("0.#"));
-            EditorGUILayout.LabelField("Grid", string.IsNullOrEmpty(story.GridPath) ? "hand-built scene" : story.GridPath);
+            string source = story.HasRooms ? story.RoomPath : story.GridPath;
+            EditorGUILayout.LabelField("Source", string.IsNullOrEmpty(source) ? "hand-built scene" : source);
             EditorGUILayout.LabelField("Doc", string.IsNullOrEmpty(story.DocPath) ? "—" : story.DocPath);
 
             EditorGUILayout.Space();
@@ -122,37 +123,74 @@ namespace EchoMaze.EditorTools
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("Map preview", EditorStyles.boldLabel);
             scroll = EditorGUILayout.BeginScrollView(scroll);
-            if (string.IsNullOrEmpty(story.GridPath))
+            if (string.IsNullOrEmpty(story.GridPath) && string.IsNullOrEmpty(story.RoomPath))
             {
                 EditorGUILayout.LabelField("Hand-built scene: open the scene setup for geometry.");
             }
             else
             {
-                TextAsset file = AssetDatabase.LoadAssetAtPath<TextAsset>(story.GridPath);
-                EditorGUILayout.TextArea(file != null ? file.text : "missing file: " + story.GridPath);
+                try
+                {
+                    MazeGrid grid = LoadGrid(story);
+                    var map = new System.Text.StringBuilder();
+                    for (int y = grid.Height - 1; y >= 0; y--)
+                    {
+                        for (int x = 0; x < grid.Width; x++)
+                        {
+                            map.Append(grid.CharAt(x, y));
+                        }
+
+                        map.Append('\n');
+                    }
+
+                    EditorGUILayout.TextArea(map.ToString());
+                }
+                catch (System.FormatException error)
+                {
+                    EditorGUILayout.LabelField("Does not parse: " + error.Message);
+                }
             }
 
             EditorGUILayout.EndScrollView();
         }
 
+        /// <summary>
+        /// The grid a chapter builds from, whichever source it has: a room-graph JSON is rasterized with the
+        /// same code the scene builder uses, so the preview and the played room cannot disagree.
+        /// </summary>
+        static MazeGrid LoadGrid(ChapterStory story)
+        {
+            string path = story.HasRooms ? story.RoomPath : story.GridPath;
+            TextAsset file = AssetDatabase.LoadAssetAtPath<TextAsset>(path);
+            if (file == null)
+            {
+                throw new System.FormatException(path + " is not imported");
+            }
+
+            return story.HasRooms
+                ? RoomRasterizer.Rasterize(RoomLevelData.Parse(file.text)).Grid
+                : MazeGrid.Parse(file.text, story.CellSize);
+        }
+
         static void Validate(ChapterStory story)
         {
-            if (string.IsNullOrEmpty(story.GridPath))
+            if (string.IsNullOrEmpty(story.GridPath) && string.IsNullOrEmpty(story.RoomPath))
             {
                 Debug.Log(story.Scene + " is hand-built; open its scene setup and run the PlayMode checks.");
                 return;
             }
 
-            TextAsset file = AssetDatabase.LoadAssetAtPath<TextAsset>(story.GridPath);
+            string path = story.HasRooms ? story.RoomPath : story.GridPath;
+            TextAsset file = AssetDatabase.LoadAssetAtPath<TextAsset>(path);
             if (file == null)
             {
-                Debug.LogError(story.GridPath + " is not imported.");
+                Debug.LogError(path + " is not imported.");
                 return;
             }
 
             try
             {
-                MazeGrid grid = MazeGrid.Parse(file.text, story.CellSize);
+                MazeGrid grid = LoadGrid(story);
                 bool hasSpawn = grid.FindFirst(MazeGrid.Spawn, out Vector2Int spawn);
                 bool hasExit = grid.FindFirst(MazeGrid.Exit, out Vector2Int exit);
                 if (!hasSpawn || !hasExit)
@@ -163,13 +201,22 @@ namespace EchoMaze.EditorTools
 
                 bool open = grid.Reachable(spawn, doorsOpen: true).Contains(exit);
                 bool closed = grid.Reachable(spawn, doorsOpen: false).Contains(exit);
-                Debug.Log(story.Scene + ": parses, " + grid.Width + "x" + grid.Height +
+                string graph = "";
+                if (story.HasRooms)
+                {
+                    RoomLevelData data = RoomLevelData.Parse(file.text);
+                    int loops = data.corridors.Length - (data.rooms.Length - 1);
+                    graph = ", rooms=" + data.rooms.Length + ", loops=" + loops +
+                            ", branch=" + data.BranchFactor().ToString("0.00");
+                }
+
+                Debug.Log(story.Scene + ": parses, " + grid.Width + "x" + grid.Height + graph +
                           ", exit reachable open=" + open + " closed=" + closed +
                           ". A gated room should read open=True closed=False.");
             }
             catch (System.FormatException error)
             {
-                Debug.LogError(story.Scene + ": " + error.Message);
+                Debug.LogError(story.Scene + " does not parse: " + error.Message);
             }
         }
     }

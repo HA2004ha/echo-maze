@@ -50,6 +50,9 @@ namespace EchoMaze.EditorTools
         public static string ScenePathOf(ChapterStory chapter) =>
             "Assets/Scenes/" + chapter.Scene + ".unity";
 
+        static TextAsset LoadLevelFile(ChapterStory chapter) =>
+            AssetDatabase.LoadAssetAtPath<TextAsset>(chapter.HasRooms ? chapter.RoomPath : chapter.GridPath);
+
         public static void BuildOne(ChapterStory chapter)
         {
             string scenePath = ScenePathOf(chapter);
@@ -67,23 +70,26 @@ namespace EchoMaze.EditorTools
                 EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             }
 
-            var file = AssetDatabase.LoadAssetAtPath<TextAsset>(chapter.GridPath);
+            var file = LoadLevelFile(chapter);
             if (file == null)
             {
-                Debug.LogError(chapter.GridPath + " is missing or not imported: " + chapter.Scene +
-                               " would be an empty room. Save the .txt and re-run Tools/Echo Maze.");
-
+                Debug.LogError((chapter.HasRooms ? chapter.RoomPath : chapter.GridPath) +
+                               " is missing or not imported: " + chapter.Scene +
+                               " would be an empty room. Re-run Tools/Echo Maze.");
                 return;
             }
 
             MazeGrid grid;
             try
             {
-                grid = MazeGrid.Parse(file.text, chapter.CellSize);
+                grid = chapter.HasRooms
+                    ? RoomRasterizer.Rasterize(RoomLevelData.Parse(file.text)).Grid
+                    : MazeGrid.Parse(file.text, chapter.CellSize);
             }
             catch (FormatException error)
             {
-                Debug.LogError(chapter.GridPath + " does not parse: " + error.Message);
+                Debug.LogError((chapter.HasRooms ? chapter.RoomPath : chapter.GridPath) + " does not parse: " +
+                               error.Message);
                 return;
             }
 
@@ -119,11 +125,24 @@ namespace EchoMaze.EditorTools
             // The rig's clamp is overwritten by the level from the grid it actually read; what is wired here
             // is the object, so the camera follows from the first frame rather than after the first ping.
             var rig = UnityEngine.Object.FindAnyObjectByType<PlayerCameraRig>();
-            SceneKit.EnsureMazeLevel(chapter.GridPath, chapter.CellSize, director, player, session, rig,
-                                     chapter.GoalSeconds);
+            if (chapter.HasRooms)
+            {
+                SceneKit.EnsureRoomLevel(chapter.RoomPath, chapter.CellSize, director, player, session, rig,
+                                         chapter.GoalSeconds);
+            }
+            else
+            {
+                SceneKit.EnsureMazeLevel(chapter.GridPath, chapter.CellSize, director, player, session, rig,
+                                         chapter.GoalSeconds);
+            }
 
-            PlaceCrawlers(grid, director, player);
-            PlaceHollows(grid, player, session);
+            if (!chapter.HasRooms)
+            {
+                // A room level builds its own creatures in Awake, from the grid it rasterized. Placing them
+                // here as well would put two crawlers on the same beat and two hollows in the same pocket.
+                PlaceCrawlers(grid, director, player);
+                PlaceHollows(grid, player, session);
+            }
 
             EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
             EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), scenePath);

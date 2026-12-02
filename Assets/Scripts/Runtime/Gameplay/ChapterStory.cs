@@ -51,7 +51,7 @@ namespace EchoMaze.Gameplay
                             string gridPath = null, float cellSize = 2f, float cameraSize = 6f,
                             bool tutorial = false, LevelKind kind = LevelKind.Story,
                             LevelArchetype archetype = LevelArchetype.Maze, string docPath = null,
-                            float goalSeconds = 60f)
+                            float goalSeconds = 60f, string roomPath = null)
         {
             Scene = scene;
             Numeral = numeral;
@@ -70,6 +70,7 @@ namespace EchoMaze.Gameplay
             Archetype = archetype;
             DocPath = docPath;
             GoalSeconds = goalSeconds;
+            RoomPath = roomPath;
         }
 
         /// <summary>The PlayMode scene name this chapter is loaded from.</summary>
@@ -104,6 +105,12 @@ namespace EchoMaze.Gameplay
         /// <summary>The ASCII level file, or empty for a chapter with its own scene builder (the corridor).</summary>
         public string GridPath { get; }
 
+        /// <summary>
+        /// The room-graph JSON, for a chapter authored as rooms and corridors rather than as a grid of cells.
+        /// Empty for chapter I the maze, which stays a hand-authored hedge maze.
+        /// </summary>
+        public string RoomPath { get; }
+
         public float CellSize { get; }
 
         /// <summary>Orthographic size of the follow camera. Smaller is closer, and the tunnels read bigger.</summary>
@@ -123,7 +130,11 @@ namespace EchoMaze.Gameplay
 
         public bool IsTrial => Kind == LevelKind.Trial;
 
-        public bool HasGrid => !string.IsNullOrEmpty(GridPath);
+        /// <summary>True when the chapter is built from a file — an ASCII grid or a room graph. Both make a scene.</summary>
+        public bool HasGrid => !string.IsNullOrEmpty(GridPath) || !string.IsNullOrEmpty(RoomPath);
+
+        /// <summary>True when the chapter is authored as rooms and corridors (a room-graph JSON).</summary>
+        public bool HasRooms => !string.IsNullOrEmpty(RoomPath);
 
         /// <summary>The word the page uses for this room: chapter or trial.</summary>
         public string KindWord => IsTrial ? "trial" : "chapter";
@@ -161,7 +172,7 @@ namespace EchoMaze.Gameplay
         /// <summary>The room the game starts in. Referenced by the tests and by nothing else.</summary>
         public const string MazeScene = "Level01_Maze";
 
-        /// <summary>Chapter two; its loop, doors and sanctuary are authored in <c>Level02_Corridor.txt</c>.</summary>
+        /// <summary>Chapter two; its loop, doors and sanctuary are authored in <c>Level02_Corridor.json</c>.</summary>
         public const string CorridorScene = "Level02_Corridor";
 
         static readonly ChapterStory[] chapters =
@@ -181,7 +192,7 @@ namespace EchoMaze.Gameplay
                 "the corridor ends at a bulkhead. under it, the water is louder than your voice",
                 "you came out the far side of it. below, the sump is still breathing",
                 ChapterDifficulty.Easy, "a crawler walks the corridor: slower than you, and it cannot open a door",
-                "Assets/Data/Levels/Level02_Corridor.txt", docPath: "Docs/LEVELS/02-the-corridor.md"),
+                roomPath: "Assets/Data/Levels/Level02_Corridor.json", archetype: LevelArchetype.Rooms, docPath: "Docs/LEVELS/02-the-corridor.md"),
 
             new ChapterStory(
                 "Level03_FloodedWing", "III", "the flooded wing", "ankles deep, and every step rings",
@@ -189,7 +200,7 @@ namespace EchoMaze.Gameplay
                 "the water drains toward a stairwell, and the stairwell only goes down",
                 "you keep the water behind you. the stairwell is another kind of dark",
                 ChapterDifficulty.Easy, "nothing hunts here yet. the glass under the water announces you",
-                "Assets/Data/Levels/Level03_FloodedWing.txt",
+                roomPath: "Assets/Data/Levels/Level03_FloodedWing.json", archetype: LevelArchetype.Rooms,
                 docPath: "Docs/LEVELS/03-the-flooded-wing.md"),
 
             new ChapterStory(
@@ -198,7 +209,7 @@ namespace EchoMaze.Gameplay
                 "past the listening room the coal chute is the only way down",
                 "it stopped where you stopped, and then it walked to where you had been",
                 ChapterDifficulty.Medium, "a crawler patrols the main artery. doors hold it, hollows hide you",
-                "Assets/Data/Levels/Level04_ListeningRoom.txt",
+                roomPath: "Assets/Data/Levels/Level04_ListeningRoom.json", archetype: LevelArchetype.Rooms,
                 docPath: "Docs/LEVELS/04-the-listening-room.md"),
 
             new ChapterStory(
@@ -207,7 +218,7 @@ namespace EchoMaze.Gameplay
                 "the stairs flood out into a boiler run, and the boiler is still warm",
                 "two doors spent, and the boiler room still ahead of you",
                 ChapterDifficulty.Medium, "a crawler, and more glass than you have silent steps for",
-                "Assets/Data/Levels/Level05_SumpStairs.txt",
+                roomPath: "Assets/Data/Levels/Level05_SumpStairs.json", archetype: LevelArchetype.Rooms,
                 docPath: "Docs/LEVELS/05-the-sump-stairs.md"),
 
             new ChapterStory(
@@ -216,7 +227,7 @@ namespace EchoMaze.Gameplay
                 "the run ends at a dry well that should not exist this far under water",
                 "the pipes are behind you. they are still carrying your footsteps",
                 ChapterDifficulty.Medium, "a crawler on a long patrol, and a glass run on the way out",
-                "Assets/Data/Levels/Level06_BoilerRun.txt",
+                roomPath: "Assets/Data/Levels/Level06_BoilerRun.json", archetype: LevelArchetype.Rooms,
                 docPath: "Docs/LEVELS/06-the-boiler-run.md"),
 
             new ChapterStory(
@@ -225,7 +236,7 @@ namespace EchoMaze.Gameplay
                 "the well's ladder ends against a cold store door",
                 "you have learned which of the two echoes is the room and which is not",
                 ChapterDifficulty.Hard, "a crawler, and hollows that only hide a quiet step",
-                "Assets/Data/Levels/Level07_DryWell.txt",
+                roomPath: "Assets/Data/Levels/Level07_DryWell.json", archetype: LevelArchetype.Rooms,
                 docPath: "Docs/LEVELS/07-the-dry-well.md"),
 
             new ChapterStory(
@@ -234,7 +245,7 @@ namespace EchoMaze.Gameplay
                 "the store's far wall is a floodgate, and the gate is not holding",
                 "three doors, and you still had to choose which two to spend",
                 ChapterDifficulty.Hard, "a crawler among racks where nothing echoes twice the same way",
-                "Assets/Data/Levels/Level08_ColdStore.txt",
+                roomPath: "Assets/Data/Levels/Level08_ColdStore.json", archetype: LevelArchetype.Rooms,
                 docPath: "Docs/LEVELS/08-the-cold-store.md"),
 
             new ChapterStory(
@@ -243,7 +254,7 @@ namespace EchoMaze.Gameplay
                 "behind the gate the sump opens up, and the water stops being a floor",
                 "the gate holds behind you. the sump does not",
                 ChapterDifficulty.Hard, "a crawler, a glass floor, and one sanctuary on the far side of it",
-                "Assets/Data/Levels/Level09_Floodgate.txt",
+                roomPath: "Assets/Data/Levels/Level09_Floodgate.json", archetype: LevelArchetype.Rooms,
                 docPath: "Docs/LEVELS/09-the-floodgate.md"),
 
             new ChapterStory(
@@ -252,7 +263,7 @@ namespace EchoMaze.Gameplay
                 "the light is the way out. the facility was built to listen, and it has been listening to you",
                 "you were not the first voice in here. the facility kept every one of them",
                 ChapterDifficulty.Brutal, "a crawler in the sump, one sanctuary, and the longest walk in the game",
-                "Assets/Data/Levels/Level10_Sump.txt",
+                roomPath: "Assets/Data/Levels/Level10_Sump.json", archetype: LevelArchetype.Rooms,
                 docPath: "Docs/LEVELS/10-the-sump.md"),
         };
 

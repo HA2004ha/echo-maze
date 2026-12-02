@@ -1,0 +1,122 @@
+{
+  "name": "Level03_FloodedWing",
+  "seed": 3,
+  "cellSize": 2.0,
+  "start": "H",
+  "goal": "I",
+  "rooms": [
+    {
+      "id": "A",
+      "kind": "passage",
+      "x": 0,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "id": "B",
+      "kind": "passage",
+      "x": 10,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "id": "F",
+      "kind": "passage",
+      "x": 20,
+      "y": 0,
+      "w": 4,
+      "h": 5
+    },
+    {
+      "id": "H",
+      "kind": "entrance",
+      "x": 0,
+      "y": 10,
+      "w": 5,
+      "h": 5
+    },
+    {
+      "id": "I",
+      "kind": "goal",
+      "x": 10,
+      "y": 10,
+      "w": 5,
+      "h": 6
+    },
+    {
+      "id": "K",
+      "kind": "passage",
+      "x": 20,
+      "y": 10,
+      "w": 4,
+      "h": 5
+    }
+  ],
+  "corridors": [
+    {
+      "from": "F",
+      "to": "K",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "H",
+      "to": "A",
+      "width": 1,
+      "doorFrom": true,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "A",
+      "to": "B",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "K",
+      "to": "I",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": true,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "B",
+      "to": "F",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    }
+  ],
+  "content": [
+    {
+      "kind": "sanctuary",
+      "room": "A"
+    },
+    {
+      "kind": "glass",
+      "room": "F"
+    },
+    {
+      "kind": "glass",
+      "room": "K"
+    },
+    {
+      "kind": "box",
+      "room": "B"
+    }
+  ]
+}

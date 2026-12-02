@@ -4334,7 +4334,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: EchoMaze.Runtime::EchoMaze.Gameplay.PlayerCameraRig
   player: {fileID: 131925999}
   followPerSecond: 7
-  boundsHalf: {x: 31, y: 21}
+  boundsHalf: {x: 38, y: 27}
   boundsCentre: {x: 0, y: 0}
   targetSize: -1
 --- !u!114 &1421163634
@@ -5171,7 +5171,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1566475663}
-  - component: {fileID: 1566475662}
+  - component: {fileID: 1566475664}
   m_Layer: 0
   m_Name: Maze Level
   m_TagString: Untagged
@@ -5179,25 +5179,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1566475662
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1566475661}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ce3ff9b7062474592aae26d9293bee87, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: EchoMaze.Runtime::EchoMaze.Levels.MazeLevel
-  levelFile: {fileID: 4900000, guid: 2229dd9dfb26e837dbff97fd29330871, type: 3}
-  cellSize: 2
-  director: {fileID: 1484182236}
-  player: {fileID: 131925999}
-  session: {fileID: 53880301}
-  cameraRig: {fileID: 1421163633}
-  holdoutSeconds: 60
 --- !u!4 &1566475663
 Transform:
   m_ObjectHideFlags: 0
@@ -5213,6 +5194,25 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1566475664
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1566475661}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0e554f876ba294b709437270e4385246, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EchoMaze.Runtime::EchoMaze.Levels.RoomLevel
+  director: {fileID: 1484182236}
+  player: {fileID: 131925999}
+  session: {fileID: 53880301}
+  cameraRig: {fileID: 1421163633}
+  holdoutSeconds: 60
+  cellSize: 2
+  levelFile: {fileID: 4900000, guid: ce8223f100b56875fa4de9d86a7da8fb, type: 3}
 --- !u!1 &1719014481
 GameObject:
   m_ObjectHideFlags: 0

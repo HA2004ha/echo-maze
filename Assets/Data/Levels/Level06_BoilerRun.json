@@ -1,0 +1,182 @@
+{
+  "name": "Level06_BoilerRun",
+  "seed": 6,
+  "cellSize": 2.0,
+  "start": "I",
+  "goal": "F",
+  "rooms": [
+    {
+      "id": "A",
+      "kind": "passage",
+      "x": 0,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "id": "B",
+      "kind": "passage",
+      "x": 10,
+      "y": 0,
+      "w": 4,
+      "h": 5
+    },
+    {
+      "id": "F",
+      "kind": "goal",
+      "x": 20,
+      "y": 0,
+      "w": 5,
+      "h": 6
+    },
+    {
+      "id": "H",
+      "kind": "passage",
+      "x": 30,
+      "y": 0,
+      "w": 5,
+      "h": 5
+    },
+    {
+      "id": "I",
+      "kind": "entrance",
+      "x": 0,
+      "y": 10,
+      "w": 5,
+      "h": 5
+    },
+    {
+      "id": "K",
+      "kind": "hub",
+      "x": 10,
+      "y": 10,
+      "w": 6,
+      "h": 5
+    },
+    {
+      "id": "M",
+      "kind": "passage",
+      "x": 20,
+      "y": 10,
+      "w": 5,
+      "h": 4
+    },
+    {
+      "id": "O",
+      "kind": "passage",
+      "x": 30,
+      "y": 10,
+      "w": 5,
+      "h": 5
+    }
+  ],
+  "corridors": [
+    {
+      "from": "K",
+      "to": "M",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "I",
+      "to": "A",
+      "width": 1,
+      "doorFrom": true,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "M",
+      "to": "O",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "B",
+      "to": "K",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "H",
+      "to": "F",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": true,
+      "lockedFrom": false,
+      "lockedTo": true
+    },
+    {
+      "from": "O",
+      "to": "H",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "A",
+      "to": "B",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "I",
+      "to": "K",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": true,
+      "lockedFrom": false,
+      "lockedTo": false
+    }
+  ],
+  "content": [
+    {
+      "kind": "crawler",
+      "room": "B",
+      "patrol": [
+        "B",
+        "B",
+        "B"
+      ]
+    },
+    {
+      "kind": "sanctuary",
+      "room": "K"
+    },
+    {
+      "kind": "valve",
+      "room": "K"
+    },
+    {
+      "kind": "glass",
+      "room": "O"
+    },
+    {
+      "kind": "noise",
+      "room": "B"
+    },
+    {
+      "kind": "noise",
+      "room": "M"
+    },
+    {
+      "kind": "box",
+      "room": "A"
+    }
+  ]
+}

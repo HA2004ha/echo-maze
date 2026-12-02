@@ -30,11 +30,16 @@ namespace EchoMaze.Tests
 
         static MazeGrid Load(ChapterStory chapter)
         {
-            var asset = AssetDatabase.LoadAssetAtPath<TextAsset>(chapter.GridPath);
-            Assert.IsNotNull(asset, chapter.GridPath + " is missing or was never imported, so " +
+            string path = chapter.HasRooms ? chapter.RoomPath : chapter.GridPath;
+            var asset = AssetDatabase.LoadAssetAtPath<TextAsset>(path);
+            Assert.IsNotNull(asset, path + " is missing or was never imported, so " +
                                     chapter.Scene + " would build as an empty room");
 
-            return MazeGrid.Parse(asset.text, chapter.CellSize);
+            // A room chapter's file is a graph, not a grid; the rasterizer is the same front end the scene
+            // builder uses, so the test is asserting about the room the player will actually walk.
+            return chapter.HasRooms
+                ? RoomRasterizer.Rasterize(RoomLevelData.Parse(asset.text)).Grid
+                : MazeGrid.Parse(asset.text, chapter.CellSize);
         }
 
         static Vector2Int Spawn(MazeGrid grid)

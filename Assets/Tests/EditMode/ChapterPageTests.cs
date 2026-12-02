@@ -40,8 +40,10 @@ namespace EchoMaze.Tests
 
                 if (chapter.HasGrid)
                 {
-                    Assert.IsFalse(string.IsNullOrEmpty(chapter.GridPath), chapter.Scene + " has no map");
-                    Assert.IsTrue(chapter.GridPath.StartsWith("Assets/Data/Levels/"),
+                    // Either source is a map: the ASCII grid of chapter I, or the room graph of II–X.
+                    string map = chapter.HasRooms ? chapter.RoomPath : chapter.GridPath;
+                    Assert.IsFalse(string.IsNullOrEmpty(map), chapter.Scene + " has no map");
+                    Assert.IsTrue(map.StartsWith("Assets/Data/Levels/"),
                                   chapter.Scene + " reads its map from outside Assets/Data/Levels");
                 }
             }

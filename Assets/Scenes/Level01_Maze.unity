@@ -4125,13 +4125,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ce3ff9b7062474592aae26d9293bee87, type: 3}
   m_Name: 
   m_EditorClassIdentifier: EchoMaze.Runtime::EchoMaze.Levels.MazeLevel
-  levelFile: {fileID: 4900000, guid: 9d28d79332b556258ad38987544eb9af, type: 3}
-  cellSize: 2
   director: {fileID: 559885077}
   player: {fileID: 1599837540}
   session: {fileID: 1049558699}
   cameraRig: {fileID: 785996423}
   holdoutSeconds: 60
+  cellSize: 2
+  levelFile: {fileID: 4900000, guid: 9d28d79332b556258ad38987544eb9af, type: 3}
 --- !u!4 &1301217494
 Transform:
   m_ObjectHideFlags: 0

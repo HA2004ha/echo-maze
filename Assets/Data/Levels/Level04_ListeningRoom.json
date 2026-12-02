@@ -1,0 +1,157 @@
+{
+  "name": "Level04_ListeningRoom",
+  "seed": 4,
+  "cellSize": 2.0,
+  "start": "I",
+  "goal": "M",
+  "rooms": [
+    {
+      "id": "A",
+      "kind": "passage",
+      "x": 0,
+      "y": 0,
+      "w": 5,
+      "h": 4
+    },
+    {
+      "id": "B",
+      "kind": "passage",
+      "x": 10,
+      "y": 0,
+      "w": 5,
+      "h": 4
+    },
+    {
+      "id": "F",
+      "kind": "hub",
+      "x": 0,
+      "y": 10,
+      "w": 6,
+      "h": 5
+    },
+    {
+      "id": "H",
+      "kind": "hub",
+      "x": 10,
+      "y": 10,
+      "w": 6,
+      "h": 5
+    },
+    {
+      "id": "I",
+      "kind": "entrance",
+      "x": 0,
+      "y": 20,
+      "w": 5,
+      "h": 5
+    },
+    {
+      "id": "K",
+      "kind": "passage",
+      "x": 10,
+      "y": 20,
+      "w": 5,
+      "h": 4
+    },
+    {
+      "id": "M",
+      "kind": "goal",
+      "x": 20,
+      "y": 20,
+      "w": 6,
+      "h": 5
+    }
+  ],
+  "corridors": [
+    {
+      "from": "I",
+      "to": "F",
+      "width": 1,
+      "doorFrom": true,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "H",
+      "to": "K",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "F",
+      "to": "A",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "B",
+      "to": "H",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "K",
+      "to": "M",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": true,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "A",
+      "to": "B",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "F",
+      "to": "H",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    }
+  ],
+  "content": [
+    {
+      "kind": "crawler",
+      "room": "A",
+      "patrol": [
+        "A",
+        "A",
+        "A"
+      ]
+    },
+    {
+      "kind": "sanctuary",
+      "room": "F"
+    },
+    {
+      "kind": "glass",
+      "room": "K"
+    },
+    {
+      "kind": "hollow",
+      "room": "A"
+    },
+    {
+      "kind": "box",
+      "room": "H"
+    }
+  ]
+}

@@ -1,0 +1,110 @@
+{
+  "name": "Level02_Corridor",
+  "seed": 2,
+  "cellSize": 2.0,
+  "start": "F",
+  "goal": "I",
+  "rooms": [
+    {
+      "id": "A",
+      "kind": "passage",
+      "x": 0,
+      "y": 0,
+      "w": 4,
+      "h": 5
+    },
+    {
+      "id": "B",
+      "kind": "passage",
+      "x": 10,
+      "y": 0,
+      "w": 4,
+      "h": 5
+    },
+    {
+      "id": "F",
+      "kind": "entrance",
+      "x": 0,
+      "y": 10,
+      "w": 5,
+      "h": 5
+    },
+    {
+      "id": "H",
+      "kind": "passage",
+      "x": 10,
+      "y": 10,
+      "w": 5,
+      "h": 4
+    },
+    {
+      "id": "I",
+      "kind": "goal",
+      "x": 20,
+      "y": 10,
+      "w": 5,
+      "h": 6
+    }
+  ],
+  "corridors": [
+    {
+      "from": "H",
+      "to": "I",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": true,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "F",
+      "to": "A",
+      "width": 1,
+      "doorFrom": true,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "A",
+      "to": "B",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "B",
+      "to": "H",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    }
+  ],
+  "content": [
+    {
+      "kind": "crawler",
+      "room": "H",
+      "patrol": [
+        "H",
+        "H",
+        "H"
+      ]
+    },
+    {
+      "kind": "sanctuary",
+      "room": "A"
+    },
+    {
+      "kind": "hollow",
+      "room": "H"
+    },
+    {
+      "kind": "box",
+      "room": "B"
+    }
+  ]
+}

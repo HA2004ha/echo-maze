@@ -1,0 +1,178 @@
+{
+  "name": "Level07_DryWell",
+  "seed": 7,
+  "cellSize": 2.0,
+  "start": "I",
+  "goal": "M",
+  "rooms": [
+    {
+      "id": "A",
+      "kind": "passage",
+      "x": 0,
+      "y": 0,
+      "w": 5,
+      "h": 5
+    },
+    {
+      "id": "B",
+      "kind": "hub",
+      "x": 10,
+      "y": 0,
+      "w": 6,
+      "h": 6
+    },
+    {
+      "id": "F",
+      "kind": "passage",
+      "x": 20,
+      "y": 0,
+      "w": 4,
+      "h": 5
+    },
+    {
+      "id": "H",
+      "kind": "passage",
+      "x": 30,
+      "y": 0,
+      "w": 5,
+      "h": 5
+    },
+    {
+      "id": "I",
+      "kind": "entrance",
+      "x": 0,
+      "y": 10,
+      "w": 5,
+      "h": 5
+    },
+    {
+      "id": "K",
+      "kind": "passage",
+      "x": 10,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "id": "M",
+      "kind": "goal",
+      "x": 20,
+      "y": 10,
+      "w": 5,
+      "h": 5
+    },
+    {
+      "id": "O",
+      "kind": "passage",
+      "x": 30,
+      "y": 10,
+      "w": 4,
+      "h": 5
+    }
+  ],
+  "corridors": [
+    {
+      "from": "O",
+      "to": "M",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": true,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "B",
+      "to": "A",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "H",
+      "to": "O",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": true,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "I",
+      "to": "K",
+      "width": 1,
+      "doorFrom": true,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "B",
+      "to": "F",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "F",
+      "to": "H",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "K",
+      "to": "B",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "I",
+      "to": "A",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    }
+  ],
+  "content": [
+    {
+      "kind": "crawler",
+      "room": "K",
+      "patrol": [
+        "K",
+        "K",
+        "K"
+      ]
+    },
+    {
+      "kind": "sanctuary",
+      "room": "B"
+    },
+    {
+      "kind": "glass",
+      "room": "H"
+    },
+    {
+      "kind": "hollow",
+      "room": "K"
+    },
+    {
+      "kind": "hollow",
+      "room": "F"
+    },
+    {
+      "kind": "box",
+      "room": "A"
+    }
+  ]
+}

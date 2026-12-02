@@ -1,0 +1,271 @@
+{
+  "name": "Level10_Sump",
+  "seed": 10,
+  "cellSize": 2.0,
+  "start": "Q",
+  "goal": "A",
+  "rooms": [
+    {
+      "id": "A",
+      "kind": "goal",
+      "x": 0,
+      "y": 0,
+      "w": 5,
+      "h": 6
+    },
+    {
+      "id": "B",
+      "kind": "passage",
+      "x": 10,
+      "y": 0,
+      "w": 5,
+      "h": 4
+    },
+    {
+      "id": "F",
+      "kind": "hub",
+      "x": 20,
+      "y": 0,
+      "w": 6,
+      "h": 5
+    },
+    {
+      "id": "H",
+      "kind": "alcove",
+      "x": 30,
+      "y": 0,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "id": "I",
+      "kind": "passage",
+      "x": 0,
+      "y": 10,
+      "w": 4,
+      "h": 5
+    },
+    {
+      "id": "K",
+      "kind": "passage",
+      "x": 10,
+      "y": 10,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "id": "M",
+      "kind": "hub",
+      "x": 20,
+      "y": 10,
+      "w": 6,
+      "h": 6
+    },
+    {
+      "id": "O",
+      "kind": "passage",
+      "x": 30,
+      "y": 10,
+      "w": 4,
+      "h": 5
+    },
+    {
+      "id": "Q",
+      "kind": "entrance",
+      "x": 0,
+      "y": 20,
+      "w": 5,
+      "h": 5
+    },
+    {
+      "id": "T",
+      "kind": "hub",
+      "x": 10,
+      "y": 20,
+      "w": 6,
+      "h": 5
+    },
+    {
+      "id": "U",
+      "kind": "hub",
+      "x": 20,
+      "y": 20,
+      "w": 5,
+      "h": 6
+    },
+    {
+      "id": "W",
+      "kind": "passage",
+      "x": 30,
+      "y": 20,
+      "w": 5,
+      "h": 5
+    }
+  ],
+  "corridors": [
+    {
+      "from": "Q",
+      "to": "I",
+      "width": 1,
+      "doorFrom": true,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "K",
+      "to": "T",
+      "width": 1,
+      "doorFrom": true,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "O",
+      "to": "M",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "B",
+      "to": "A",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": true,
+      "lockedFrom": false,
+      "lockedTo": true
+    },
+    {
+      "from": "W",
+      "to": "O",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "I",
+      "to": "K",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "M",
+      "to": "F",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "F",
+      "to": "H",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "T",
+      "to": "U",
+      "width": 1,
+      "doorFrom": true,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "F",
+      "to": "B",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "U",
+      "to": "W",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "U",
+      "to": "M",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    },
+    {
+      "from": "Q",
+      "to": "T",
+      "width": 1,
+      "doorFrom": false,
+      "doorTo": false,
+      "lockedFrom": false,
+      "lockedTo": false
+    }
+  ],
+  "content": [
+    {
+      "kind": "crawler",
+      "room": "I",
+      "patrol": [
+        "I",
+        "I",
+        "I"
+      ]
+    },
+    {
+      "kind": "sanctuary",
+      "room": "T"
+    },
+    {
+      "kind": "sanctuary",
+      "room": "F"
+    },
+    {
+      "kind": "valve",
+      "room": "T"
+    },
+    {
+      "kind": "glass",
+      "room": "B"
+    },
+    {
+      "kind": "glass",
+      "room": "I"
+    },
+    {
+      "kind": "noise",
+      "room": "K"
+    },
+    {
+      "kind": "hollow",
+      "room": "O"
+    },
+    {
+      "kind": "box",
+      "room": "M"
+    },
+    {
+      "kind": "box",
+      "room": "U"
+    }
+  ]
+}

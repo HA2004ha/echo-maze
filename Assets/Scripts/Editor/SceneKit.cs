@@ -1459,7 +1459,53 @@ namespace EchoMaze.EditorTools
             }
 
             GameObject go = FindOrCreate("Maze Level");
+
+            // A scene built when this chapter was still a room graph carries the other source. Two level
+            // components on one object would each build a room from a different file, so the stale one is
+            // removed before the right one is added.
+            var staleRoom = go.GetComponent<RoomLevel>();
+            if (staleRoom != null)
+            {
+                Object.DestroyImmediate(staleRoom);
+            }
+
             var level = EnsureComponent<MazeLevel>(go);
+            SetReference(level, "levelFile", file);
+            SetFloat(level, "cellSize", cellSize);
+            SetReference(level, "director", director);
+            SetReference(level, "player", player);
+            SetReference(level, "session", session);
+            SetReference(level, "cameraRig", rig);
+            SetFloat(level, "holdoutSeconds", Mathf.Max(1f, goalSeconds));
+            return level;
+        }
+
+        /// <summary>
+        /// The room-graph sibling of <see cref="EnsureMazeLevel"/>: same level object, same fields, a JSON
+        /// source instead of an ASCII file. The crawler and hollow objects a room level needs are placed at
+        /// runtime by <see cref="RoomLevel"/> from the graph's content list, so nothing is placed here.
+        /// </summary>
+        public static RoomLevel EnsureRoomLevel(string roomPath, float cellSize, EchoDirector director,
+                                                Player player, LevelSession session, PlayerCameraRig rig,
+                                                float goalSeconds = 60f)
+        {
+            var file = AssetDatabase.LoadAssetAtPath<TextAsset>(roomPath);
+            if (file == null)
+            {
+                Debug.LogError("Room graph " + roomPath + " is not imported: the room would be empty.");
+            }
+
+            GameObject go = FindOrCreate("Maze Level");
+
+            // The scene may still have the ASCII source from before the chapter became rooms. Remove it
+            // first: two GridLevels on one object would each build the level from a different file.
+            var staleMaze = go.GetComponent<MazeLevel>();
+            if (staleMaze != null)
+            {
+                Object.DestroyImmediate(staleMaze);
+            }
+
+            var level = EnsureComponent<RoomLevel>(go);
             SetReference(level, "levelFile", file);
             SetFloat(level, "cellSize", cellSize);
             SetReference(level, "director", director);
