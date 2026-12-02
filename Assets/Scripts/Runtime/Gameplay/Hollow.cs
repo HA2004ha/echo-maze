@@ -46,6 +46,24 @@ namespace EchoMaze.Gameplay
             Active.Add(this);
         }
 
+        /// <summary>
+        /// A hollow built at runtime, for a room-graph level whose rooms are only known once its JSON has
+        /// been rasterized. Sets the same fields the scene builder sets through the inspector, then
+        /// re-derives the pocket so the registry measures the right box. If the object is already active,
+        /// <see cref="OnEnable"/> has run with the default pocket; this replaces it, so callers may build
+        /// either before or after the object wakes.
+        /// </summary>
+        public void Build(Player owningPlayer, LevelSession owningSession, Vector2 pocketCentre,
+                          Vector2 pocketSize)
+        {
+            player = owningPlayer;
+            session = owningSession;
+            centre = pocketCentre;
+            size = pocketSize;
+            area = new Bounds(centre, size);
+            inside = false;
+        }
+
         void OnDisable()
         {
             Active.Remove(this);

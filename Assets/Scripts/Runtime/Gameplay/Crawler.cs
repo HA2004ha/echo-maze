@@ -108,6 +108,21 @@ namespace EchoMaze.Gameplay
             }
         }
 
+        /// <summary>
+        /// A crawler built at runtime rather than by the scene builder, for a room-graph level whose patrol
+        /// is only known once its JSON has been rasterized. Sets the same fields the editor sets, in the same
+        /// order <c>Awake</c> expects to read them: the body and references first, then the beats. A level
+        /// built this way still gets its brain, its noise subscription and its roar clock from the ordinary
+        /// lifecycle, so there is one crawl, not two.
+        /// </summary>
+        public void Build(EchoDirector owningDirector, Player owningPlayer, Vector2[] points, int crawlSeed)
+        {
+            director = owningDirector;
+            player = owningPlayer;
+            patrolPoints = points ?? new Vector2[0];
+            seed = Mathf.Max(1, crawlSeed);
+        }
+
         void OnEnable()
         {
             HookNoise(true);
