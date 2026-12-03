@@ -48,6 +48,41 @@ namespace EchoMaze.Gameplay
                  "pose is the mirror.")]
         [SerializeField] Sprite diagonalUpSprite;
 
+        [Header("Up/down walk (optional, wired by the scene builder)")]
+        [Tooltip("The front still with the two feet cut out of it, so the feet can move underneath. The " +
+                 "pair is what makes the down-the-screen walk animate; a missing body or feet list simply " +
+                 "leaves the still frontSprite in place, which is what every scene built before this art " +
+                 "arrived has.")]
+        [SerializeField] Sprite frontWalkBodySprite;
+        [Tooltip("The back still with the two feet cut out of it. Same contract as the front body.")]
+        [SerializeField] Sprite backWalkBodySprite;
+        [Tooltip("Left then right foot of the front walk, full canvas, each with its own pivot measured " +
+                 "from the delivered art. The order is the same one the extracted files are named in.")]
+        [SerializeField] Sprite[] frontWalkFeetSprites = new Sprite[0];
+        [Tooltip("Left then right foot of the back walk.")]
+        [SerializeField] Sprite[] backWalkFeetSprites = new Sprite[0];
+
+        [Header("Up/down gait")]
+        [Tooltip("How far a foot moves along the view axis at the middle of its swing, world units. Positive " +
+                 "is the camera's depth: down the screen and growing for the front view, up the screen and " +
+                 "shrinking for the back view. 0.035 is about 3 screen pixels at the 1080p target.")]
+        [Range(0f, 0.08f)] [SerializeField] float footStepDepth = 0.035f;
+        [Tooltip("Scale swing of a foot in the middle of its step, as a fraction of its size. The front " +
+                 "foot comes toward the camera and grows; the back foot goes away and shrinks.")]
+        [Range(0f, 0.3f)] [SerializeField] float footStepScale = 0.1f;
+        [Tooltip("How much of the far foot's opacity the back view loses at the top of its swing. The front " +
+                 "view keeps full opacity because that foot is coming toward the viewer, not away.")]
+        [Range(0f, 1f)] [SerializeField] float farFootFade = 0.3f;
+        [Tooltip("Sideways weight shift at the top of a step, world units. The body moves toward the foot " +
+                 "that is planted, which is what turns two little lifts into a walk.")]
+        [Range(0f, 0.03f)] [SerializeField] float gaitSway = 0.008f;
+        [Tooltip("Degrees the body tips toward the planted foot at the top of a step.")]
+        [Range(0f, 5f)] [SerializeField] float gaitRollDegrees = 1.2f;
+        [Tooltip("How far the swinging foot slides out from the centre line at the top of its step, world " +
+                 "units. Two feet that only moved up and down would read as a puppet on strings; a couple " +
+                 "of texels of splay is what makes each one look like it is being picked up and put down.")]
+        [Range(0f, 0.04f)] [SerializeField] float footStepSplay = 0.008f;
+
         [Header("Idle breath")]
         [Tooltip("Fractional vertical scale swing while standing still. 0.012 of an 89 pixel body is about " +
                  "one pixel: enough to be alive, not enough to draw the eye off the wave.")]
@@ -106,6 +141,19 @@ namespace EchoMaze.Gameplay
         Transform visuals;
         SpriteRenderer sprite;
         Sprite[] walkCycle;
+
+        Sprite[] frontFeet;
+        Sprite[] backFeet;
+        SpriteRenderer leftFoot;
+        SpriteRenderer rightFoot;
+        bool hasFeetRig;
+        bool feetVisible;
+        int stepParity;
+        float lastPhase;
+        bool wasWalking;
+        float gaitSwayOffset;
+        float gaitRollOffset;
+
         float calm = 1f;
         float lastPoseChangeTime = float.NegativeInfinity;
 
@@ -125,6 +173,7 @@ namespace EchoMaze.Gameplay
             }
 
             walkCycle = UsableWalkCycle(walkRightSprites);
+            SetUpFeetRig();
             ApplyPose(PlayerFacing.Resolve(body.linearVelocity, player.AimRadians));
 
             // The first answer is not a change, and the dwell is only meant to space real ones out.
@@ -143,8 +192,15 @@ namespace EchoMaze.Gameplay
             if (!player.IsAlive)
             {
                 // Dead: hold the last pose and stand the body up straight rather than crumpling it, so
-                // the black screen is the feedback and not the sprite.
+                // the black screen is the feedback and not the sprite. The still is put back deliberately:
+                // a body that died mid-stride is currently drawn without its feet, and freezing that
+                // would leave two holes under the cloak.
                 Phase = 0f;
+                wasWalking = false;
+                lastPhase = 0f;
+                stepParity = 0;
+                ApplySprite(CurrentPose, false);
+                UpdateFeet(CurrentPose, false);
                 ApplyMotion(Vector2.zero, 0f, 0f);
                 return;
             }
@@ -163,8 +219,9 @@ namespace EchoMaze.Gameplay
             // already 0 under Shift because Player stops advancing the footstep clock, which is the same
             // answer without a second clock to keep in step.
             bool walking = velocity.sqrMagnitude >= PlayerFacing.MoveDeadzoneSqr;
-            ApplySprite(pose, walking && !player.IsQuiet);
-
+            bool loudWalk = walking && !player.IsQuiet;
+            ApplySprite(pose, loudWalk);
+            UpdateFeet(pose, loudWalk);
             ApplyMotion(velocity, Phase, Mathf.Clamp01(velocity.magnitude / 0.3f));
         }
 
@@ -190,6 +247,209 @@ namespace EchoMaze.Gameplay
             }
 
             return frames;
+        }
+
+        /// <summary>
+        /// The two feet are an optional rig, exactly like the side cycle: absent fields, a missing child or
+        /// a body without its cut-out all mean "keep drawing the still", never "disable the character". The
+        /// scene builder wires it when the generated art is present, and a scene saved before it landed
+        /// simply has nothing here.
+        /// </summary>
+        void SetUpFeetRig()
+        {
+            frontFeet = UsableFeet(frontWalkFeetSprites);
+            backFeet = UsableFeet(backWalkFeetSprites);
+
+            if ((frontWalkBodySprite == null || frontFeet == null) &&
+                (backWalkBodySprite == null || backFeet == null))
+            {
+                return;
+            }
+
+            Transform left = visuals.Find("Foot Left");
+            Transform right = visuals.Find("Foot Right");
+            if (left == null || right == null)
+            {
+                return;
+            }
+
+            leftFoot = FootRenderer(left);
+            rightFoot = FootRenderer(right);
+            hasFeetRig = leftFoot != null && rightFoot != null;
+            SetFeetVisible(false);
+        }
+
+        static Sprite[] UsableFeet(Sprite[] feet)
+        {
+            if (feet == null || feet.Length < 2 || feet[0] == null || feet[1] == null)
+            {
+                return null;
+            }
+
+            return feet;
+        }
+
+        /// <summary>
+        /// The feet draw behind the body so their roots disappear under the cloak. A child renderer on the
+        /// same sorting layer with one lower order is the whole trick: the body is the parent's renderer,
+        /// so it wins every pixel the two share without a second layer or a custom shader.
+        /// </summary>
+        SpriteRenderer FootRenderer(Transform foot)
+        {
+            var renderer = foot.GetComponent<SpriteRenderer>();
+            if (renderer == null)
+            {
+                renderer = foot.gameObject.AddComponent<SpriteRenderer>();
+            }
+
+            renderer.sortingLayerName = sprite.sortingLayerName;
+            renderer.sortingOrder = sprite.sortingOrder - 1;
+            renderer.flipX = false;
+            return renderer;
+        }
+
+        bool FeetReadyFor(PlayerPose pose)
+        {
+            if (!hasFeetRig)
+            {
+                return false;
+            }
+
+            if (pose == PlayerPose.Front)
+            {
+                return frontWalkBodySprite != null && frontFeet != null;
+            }
+
+            if (pose == PlayerPose.Back)
+            {
+                return backWalkBodySprite != null && backFeet != null;
+            }
+
+            return false;
+        }
+
+        Sprite BodyFor(PlayerPose pose)
+        {
+            return pose == PlayerPose.Front ? frontWalkBodySprite : backWalkBodySprite;
+        }
+
+        /// <summary>
+        /// One call per frame, before <see cref="ApplyMotion"/>, because the body's sway and roll are part
+        /// of the same step and have to land in the same transform write as the bob. The gait only exists
+        /// for the two vertical cardinals: the side cycle is a frame sheet, the diagonals are stills, and
+        /// mixing a computed step into either would be a second animation system fighting the first.
+        /// </summary>
+        void UpdateFeet(PlayerPose pose, bool playWalkCycle)
+        {
+            gaitSwayOffset = 0f;
+            gaitRollOffset = 0f;
+
+            if (!playWalkCycle || !FeetReadyFor(pose))
+            {
+                wasWalking = false;
+                SetFeetVisible(false);
+                return;
+            }
+
+            SetFeetVisible(true);
+
+            // Phase runs 0 at a landing to 1 just before the next one, so the swap belongs at the wrap:
+            // that is the instant the other foot has landed and the one that just swung becomes planted.
+            // A first loud frame after a quiet stretch starts from whatever parity it left, which keeps a
+            // Shift-and-resume from swapping feet in place.
+            if (!wasWalking)
+            {
+                wasWalking = true;
+                lastPhase = Phase;
+            }
+            else if (Phase + 1e-4f < lastPhase)
+            {
+                stepParity ^= 1;
+            }
+
+            lastPhase = Phase;
+
+            bool front = pose == PlayerPose.Front;
+            Sprite[] feet = front ? frontFeet : backFeet;
+            leftFoot.sprite = feet[0];
+            rightFoot.sprite = feet[1];
+
+            // calm is folded into the swing, so every term below reaches zero together when Shift is held
+            // and the still (with its own drawn feet) takes over without a second set of rules.
+            float swing = Mathf.Sin(Mathf.PI * Mathf.Clamp01(Phase)) * calm;
+
+            // Toward the camera is down the screen for the front view and up it for the back view. The
+            // foot that comes toward the viewer grows; the one walking away shrinks and fades behind the
+            // body. Those are the same two depth cues the side cycle's frames are drawn with.
+            float depthSign = front ? -1f : 1f;
+            float scaleSign = front ? 1f : -1f;
+
+            PlaceFoot(leftFoot, feet[0], 0, swing, depthSign, scaleSign, front);
+            PlaceFoot(rightFoot, feet[1], 1, swing, depthSign, scaleSign, front);
+
+            // The body leans over the foot that is planted. When the left foot swings (parity 0) the right
+            // one carries the weight, so the sway is positive and the roll tips the other way.
+            float planted = stepParity == 0 ? 1f : -1f;
+            gaitSwayOffset = gaitSway * swing * planted;
+            gaitRollOffset = -gaitRollDegrees * swing * planted;
+        }
+
+        void PlaceFoot(SpriteRenderer foot, Sprite sprite, int index, float swing, float depthSign,
+                       float scaleSign, bool front)
+        {
+            // Only the swinging foot leaves its neutral registered position. The planted one stays exactly
+            // where the still drew it, which is what keeps the composite honest frame to frame.
+            float step = index == stepParity ? swing : 0f;
+            float scale = 1f + scaleSign * footStepScale * step;
+            float splay = (index == 0 ? -1f : 1f) * footStepSplay * step;
+
+            foot.transform.localPosition = FootAnchor(sprite) +
+                                           new Vector3(splay, depthSign * footStepDepth * step, 0f);
+            foot.transform.localScale = new Vector3(scale, scale, 1f);
+
+            float alpha = front ? 1f : 1f - farFootFade * step;
+            foot.color = new Color(1f, 1f, 1f, Mathf.Clamp01(alpha));
+        }
+
+        /// <summary>
+        /// Where a full-canvas foot has to sit so its canvas centre lands on the body's. The generated foot
+        /// carries a pivot measured from the drawn foot, not the canvas, so the offset is derived from the
+        /// sprite instead of serialised: re-delivered art with a new pivot cannot leave a stale number
+        /// pulling the feet sideways.
+        /// </summary>
+        static Vector3 FootAnchor(Sprite sprite)
+        {
+            Vector2 size = sprite.rect.size;
+            if (size.x <= 0f || size.y <= 0f)
+            {
+                return Vector3.zero;
+            }
+
+            float unitsPerPixel = 1f / sprite.pixelsPerUnit;
+            float x = (sprite.pivot.x / size.x - 0.5f) * size.x * unitsPerPixel;
+            float y = (sprite.pivot.y / size.y - 0.5f) * size.y * unitsPerPixel;
+            return new Vector3(x, y, 0f);
+        }
+
+        void SetFeetVisible(bool visible)
+        {
+            if (leftFoot == null || rightFoot == null)
+            {
+                feetVisible = false;
+                return;
+            }
+
+            // The cached flag is not enough on its own: a foot child added by the builder arrives enabled
+            // before the first call, and a scene saved mid-walk can carry either state. Compare the
+            // renderers too, so the first frame always agrees with the pose.
+            if (feetVisible == visible && leftFoot.enabled == visible && rightFoot.enabled == visible)
+            {
+                return;
+            }
+
+            feetVisible = visible;
+            leftFoot.enabled = visible;
+            rightFoot.enabled = visible;
         }
 
         /// <summary>
@@ -252,14 +512,18 @@ namespace EchoMaze.Gameplay
         /// </summary>
         void ApplySprite(PlayerPose pose, bool playWalkCycle)
         {
-            Sprite file = SpriteFor(pose);
-            if (playWalkCycle && walkCycle != null && IsProfile(pose))
+            // The up/down walk is a body plus two separately drawn feet; the side walk is a frame sheet.
+            // A pose has only ever been one or the other, so the two branches cannot fight over the
+            // renderer. When the feet art is absent this falls through to the still, unchanged.
+            bool feet = playWalkCycle && FeetReadyFor(pose);
+            Sprite file = feet ? BodyFor(pose) : SpriteFor(pose);
+            if (!feet && playWalkCycle && walkCycle != null && IsProfile(pose))
             {
                 file = walkCycle[PlayerFacing.WalkFrameIndex(Phase, walkCycle.Length)];
             }
 
             sprite.sprite = file;
-            sprite.flipX = LooksLeft(pose) != IsAuthoredLeftward(file);
+            sprite.flipX = !feet && LooksLeft(pose) != IsAuthoredLeftward(file);
         }
 
         /// <summary>
@@ -331,9 +595,9 @@ namespace EchoMaze.Gameplay
             float k = calm;
             float stretch = (breatheAmplitude * breathe - landSquash * impact) * k;
 
-            visuals.localPosition = new Vector3(0f, bobHeight * stride * moving * k, 0f);
+            visuals.localPosition = new Vector3(gaitSwayOffset, bobHeight * stride * moving * k, 0f);
             visuals.localScale = new Vector3(1f - stretch * 0.5f, 1f + stretch, 1f);
-            visuals.localRotation = Quaternion.Euler(0f, 0f, -lean * k);
+            visuals.localRotation = Quaternion.Euler(0f, 0f, -lean * k + gaitRollOffset);
         }
     }
 }

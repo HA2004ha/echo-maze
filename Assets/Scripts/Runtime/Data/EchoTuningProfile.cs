@@ -75,8 +75,11 @@ namespace EchoMaze.Data
         [Range(0.5f, 8f)] public float walkSpeed = 2.5f;
         [Tooltip("Speed while Shift is held. Slow enough to read as deliberate, and it makes no footstep noise at all, which is the only reason to press it.")]
         [Range(0.1f, 8f)] public float silentSpeed = 1f;
-        [Tooltip("Seconds between footsteps while walking normally. Silent step emits none.")]
-        [Range(0.1f, 3f)] public float footstepInterval = 0.55f;
+        [Tooltip("World units covered by one step, at any speed. The interval between footsteps is this " +
+                 "divided by the speed the player is walking at, so going faster quickens the rhythm " +
+                 "instead of lengthening the stride — the same constant-stride rule the Crawler follows. " +
+                 "0.625 is one step every quarter second at walkSpeed 2.5. Silent step emits none.")]
+        [Range(0.1f, 2f)] public float footstepStride = 0.625f;
         [Tooltip("Walk speed while Listen mode is held. Slow enough that learning a patrol has a cost.")]
         [Range(0.1f, 4f)] public float listenSpeed = 1f;
         [Tooltip("Loudness of one footstep. GDD calls walking normally a small, short range noise; through H = rho * R(L) this maps to a couple of metres.")]
@@ -238,7 +241,8 @@ namespace EchoMaze.Data
                  "zone is a route you pay for, not an alarm.")]
         [Range(0f, 1f)] public float noisyFloorLoudness = 0.16f;
         [Tooltip("Seconds between the reports a noisy floor makes while the player crosses it at a normal " +
-                 "walk. Kept under footstepInterval so the zone is continuous rather than one lump.")]
+                 "walk. Frequent enough that the zone reads as continuous crackling rather than one lump " +
+                 "at the entrance.")]
         [Range(0.1f, 2f)] public float noisyFloorStepInterval = 0.45f;
 
         [Header("Silent fallbacks")]
@@ -333,6 +337,7 @@ namespace EchoMaze.Data
             trailSeconds = Mathf.Max(1f, trailSeconds);
             trailStepDistance = Mathf.Max(0.1f, trailStepDistance);
             walkSpeed = Mathf.Max(0.5f, walkSpeed);
+            footstepStride = Mathf.Clamp(footstepStride, 0.1f, 2f);
             silentSpeed = Mathf.Clamp(silentSpeed, 0.1f, walkSpeed);
             interactionRange = Mathf.Clamp(interactionRange, 0.25f, 4f);
             noisyFloorStepInterval = Mathf.Clamp(noisyFloorStepInterval, 0.1f, 2f);
@@ -401,6 +406,9 @@ namespace EchoMaze.Data
             if (suspicionChase <= suspicionInvestigate) suspicionChase = 1f;
             if (enemyLostSeconds <= 0f) enemyLostSeconds = 5f;
             if (enemyAlertFreezeSeconds <= 0f) enemyAlertFreezeSeconds = 0.5f;
+            // Added when the time interval became a distance: an old asset has no footstepStride at all,
+            // and a zero would divide the stride into a step every frame.
+            if (footstepStride <= 0f) footstepStride = 0.625f;
             if (listenSpeed <= 0f) listenSpeed = 1f;
             if (listenRadius <= 0f) listenRadius = 4f;
             if (listenPulseInterval <= 0f) listenPulseInterval = 0.45f;

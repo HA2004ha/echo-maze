@@ -65,7 +65,7 @@ MonoBehaviour:
   maxLivePings: 3
   walkSpeed: 2.5
   silentSpeed: 1
-  footstepInterval: 0.55
+  footstepStride: 0.625
   listenSpeed: 1
   footstepLoudness: 0.12
   bumpLoudness: 0.04

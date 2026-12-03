@@ -28,6 +28,7 @@ namespace EchoMaze.Gameplay
         bool hasAim;
         float chargeStart = -1f;
         float nextStepTime;
+        float stepPeriod;
         readonly Collider2D[] interactHits = new Collider2D[16];
         ContactFilter2D interactFilter;
         IInteractable nearby;
@@ -93,10 +94,39 @@ namespace EchoMaze.Gameplay
         public float AimDistance => aimDistance;
 
         /// <summary>
-        /// The stride the bounce is measured against. Zero when the profile is missing, which parks the
-        /// animation instead of inventing a rhythm the footsteps do not keep.
+        /// The seconds the bounce is measured against. A step is a fixed distance, not a fixed time: the
+        /// interval is <c>footstepStride / speed</c>, so walking faster quickens the rhythm instead of
+        /// lengthening the stride. The value is the one the current step was actually scheduled with, so
+        /// a speed change mid-step cannot make the animation arrive at the next footstep early or late.
+        /// Zero when the profile is missing, which parks the animation instead of inventing a rhythm the
+        /// footsteps do not keep.
         /// </summary>
-        public float FootstepPeriod => DirectorProfile != null ? DirectorProfile.footstepInterval : 0f;
+        public float FootstepPeriod
+        {
+            get
+            {
+                EchoTuningProfile profile = DirectorProfile;
+                if (profile == null)
+                {
+                    return 0f;
+                }
+
+                // Before the first step there is no scheduled period yet; use the gait the player is in,
+                // which is also what a test or a freshly built scene asks about.
+                return stepPeriod > 0f ? stepPeriod : PeriodForSpeed(profile, MoveSpeed(profile));
+            }
+        }
+
+        static float PeriodForSpeed(EchoTuningProfile profile, float speed)
+        {
+            return profile.footstepStride / Mathf.Max(0.1f, speed);
+        }
+
+        /// <summary>The speed the player is trying to move at, independent of what a wall does to it.</summary>
+        float MoveSpeed(EchoTuningProfile profile)
+        {
+            return IsListening ? profile.listenSpeed : IsQuiet ? profile.silentSpeed : profile.walkSpeed;
+        }
 
         /// <summary>
         /// How long Space has been held toward a manual shout, or -1 when no charge is in progress. The only
@@ -312,7 +342,8 @@ namespace EchoMaze.Gameplay
                 return;
             }
 
-            nextStepTime = Time.time + profile.footstepInterval;
+            stepPeriod = PeriodForSpeed(profile, MoveSpeed(profile));
+            nextStepTime = Time.time + stepPeriod;
             director.ReportNoise(Position, profile.footstepLoudness, NoiseKind.PlayerFootstep);
 
             // Quiet steps return before this line, so Shift is silent to the ear as well as to the director.
@@ -359,8 +390,7 @@ namespace EchoMaze.Gameplay
             }
 
             lastInput = input;
-            float speed = IsListening ? profile.listenSpeed : IsQuiet ? profile.silentSpeed : profile.walkSpeed;
-            body.linearVelocity = input.normalized * speed;
+            body.linearVelocity = input.normalized * MoveSpeed(profile);
         }
 
         void OnCollisionEnter2D(Collision2D collision)
@@ -467,6 +497,7 @@ namespace EchoMaze.Gameplay
         {
             PlaceAt(roomStart);
             nextStepTime = 0f;
+            stepPeriod = 0f;
             IsAlive = true;
         }
     }

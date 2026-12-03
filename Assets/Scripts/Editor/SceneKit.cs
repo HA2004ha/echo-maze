@@ -994,6 +994,12 @@ namespace EchoMaze.EditorTools
                 walkComplete &= walkFrames[i] != null;
             }
 
+            // The up/down walk is derived from the two vertical stills rather than delivered as frames.
+            // It is generated here, before the scene is wired, for the same reason the stills are imported
+            // here: a scene must point at assets that exist and carry the right importer settings. Missing
+            // sources are a warning and fall back to the stills, never a barrier to building the scene.
+            PlayerWalkArt.RigSet upDownWalk = PlayerWalkArt.EnsureAll();
+
             Transform visuals = EnsureVisualsChild(player);
             var sprite = EnsureComponent<SpriteRenderer>(visuals.gameObject);
             sprite.sortingLayerName = "Default";
@@ -1017,6 +1023,23 @@ namespace EchoMaze.EditorTools
                 if (walkComplete)
                 {
                     SetReferenceArray(visual, "walkRightSprites", walkFrames);
+                }
+
+                if (upDownWalk.Complete)
+                {
+                    SetReference(visual, "frontWalkBodySprite", upDownWalk.Front.Body);
+                    SetReference(visual, "backWalkBodySprite", upDownWalk.Back.Body);
+                    SetReferenceArray(visual, "frontWalkFeetSprites",
+                                      new Object[] { upDownWalk.Front.Left, upDownWalk.Front.Right });
+                    SetReferenceArray(visual, "backWalkFeetSprites",
+                                      new Object[] { upDownWalk.Back.Left, upDownWalk.Back.Right });
+
+                    // The children exist in the editor so their sorting order and layer are scene state,
+                    // but they stay disabled: at rest the full still is what is drawn, feet included. The
+                    // component enables them for the length of a loud up/down walk and hands the renderer
+                    // back to the still the moment it stops.
+                    EnsureFootChild(visuals, "Foot Left", upDownWalk.Front.Left);
+                    EnsureFootChild(visuals, "Foot Right", upDownWalk.Front.Right);
                 }
 
                 // The hysteresis band is a fraction of a sector, so it is a function of the pose count and
@@ -1045,6 +1068,13 @@ namespace EchoMaze.EditorTools
                 Debug.LogWarning("Player walk cycle missing under " + PoseFolder + "/Walk (need all of " +
                                  string.Join(", ", WalkFramePaths) + "); the still profile stays in place.",
                                  player);
+            }
+
+            if (complete && !upDownWalk.Complete)
+            {
+                Debug.LogWarning("Player up/down walk art could not be derived under " +
+                                 PlayerWalkArt.SpriteFolder + " from Player_front.png and Player_back.png; " +
+                                 "the vertical poses keep their stills.", player);
             }
 
             EnsureSoleListener(player);
@@ -1141,6 +1171,34 @@ namespace EchoMaze.EditorTools
             renderer.sprite = sprite;
             renderer.sortingLayerName = "HUD";
             renderer.sortingOrder = order;
+
+            return child;
+        }
+
+        /// <summary>
+        /// A foot layer under <c>Visuals</c>: a full-canvas copy of one of the still's feet with a pivot at
+        /// the foot itself. It is disabled in the saved scene because the still already draws the feet;
+        /// <c>PlayerVisual</c> swaps the body/feet pair in only while the vertical walk is playing.
+        /// </summary>
+        static Transform EnsureFootChild(Transform visuals, string name, Sprite sprite)
+        {
+            Transform child = visuals.Find(name);
+            if (child == null)
+            {
+                GameObject created = new GameObject(name);
+                created.transform.SetParent(visuals, false);
+                child = created.transform;
+            }
+
+            child.localPosition = Vector3.zero;
+            child.localRotation = Quaternion.identity;
+            child.localScale = Vector3.one;
+
+            var renderer = EnsureComponent<SpriteRenderer>(child.gameObject);
+            renderer.sprite = sprite;
+            renderer.enabled = false;
+            renderer.sortingLayerName = "Default";
+            renderer.sortingOrder = -1;
 
             return child;
         }

@@ -84,6 +84,57 @@ namespace EchoMaze.Tests
 
         static string[] WiredWalkFrames() => WalkFrames;
 
+        // The up/down walk is generated, not delivered: the front and back stills are cut into a body and
+        // two feet on a 512 canvas at PPU 320, which is the same 1.6 world units as the 4096 stills. The
+        // generated files are checked here because a wrong PPU would silently resize the character the
+        // moment it started walking vertically, while standing still looked correct.
+        static readonly string[] UpDownWalkLayers =
+        {
+            "Assets/Art/Sprites/Player/WalkUpDown/Front_body.png",
+            "Assets/Art/Sprites/Player/WalkUpDown/Front_left.png",
+            "Assets/Art/Sprites/Player/WalkUpDown/Front_right.png",
+            "Assets/Art/Sprites/Player/WalkUpDown/Back_body.png",
+            "Assets/Art/Sprites/Player/WalkUpDown/Back_left.png",
+            "Assets/Art/Sprites/Player/WalkUpDown/Back_right.png"
+        };
+
+        [TestCaseSource(nameof(WiredUpDownWalkLayers))]
+        public void AGeneratedVerticalWalkLayer_KeepsTheStillFootprint(string path)
+        {
+            var layer = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            Assert.AreNotEqual(null, layer,
+                path + " is not imported as a Single sprite. Run Tools/Echo Maze/Regenerate Player Up/Down " +
+                "Walk Art, or re-run the scene bootstrap, which generates it.");
+
+            Assert.AreEqual(CanvasWorldSize, layer.bounds.size.x, 0.02f,
+                            path + " draws " + layer.bounds.size.x + " units wide on a " + layer.rect.width +
+                            " pixel canvas at PPU " + layer.pixelsPerUnit + ": the body would change " +
+                            "footprint when it started walking up or down");
+            Assert.AreEqual(CanvasWorldSize, layer.bounds.size.y, 0.02f, path + " is not square");
+        }
+
+        static string[] WiredUpDownWalkLayers() => UpDownWalkLayers;
+
+        [TestCase("Assets/Art/Sprites/Player/WalkUpDown/Front_left.png", false)]
+        [TestCase("Assets/Art/Sprites/Player/WalkUpDown/Front_right.png", true)]
+        [TestCase("Assets/Art/Sprites/Player/WalkUpDown/Back_left.png", false)]
+        [TestCase("Assets/Art/Sprites/Player/WalkUpDown/Back_right.png", true)]
+        public void AFootLayer_PivotsOnTheFootNotTheCanvas(string path, bool right)
+        {
+            var foot = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            Assert.AreNotEqual(null, foot, path + " is missing or not imported as a Single sprite");
+
+            Vector2 normalized = new Vector2(foot.pivot.x / foot.rect.width,
+                                             foot.pivot.y / foot.rect.height);
+
+            Assert.Less(normalized.y, 0.4f,
+                "a default centre pivot would scale the foot about the middle of the canvas, which is " +
+                "inside the cloak rather than on the foot. The cut list re-applies the measured pivot; " +
+                "seeing 0.5 here means the importer lost it");
+            Assert.AreEqual(right, normalized.x > 0.5f,
+                path + " pivots at x=" + normalized.x + ", which is on the other foot");
+        }
+
         [Test]
         public void PlaceholderDot_StillFitsTheSameFootprint()
         {
