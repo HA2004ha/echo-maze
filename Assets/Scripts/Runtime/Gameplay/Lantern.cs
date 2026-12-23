@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using EchoMaze.Core;
 using EchoMaze.Data;
 using UnityEngine;
@@ -24,6 +25,18 @@ namespace EchoMaze.Gameplay
     [DisallowMultipleComponent]
     public sealed class Lantern : MonoBehaviour
     {
+        /// <summary>
+        /// Every lamp currently standing in the room. The textured surfaces need to know which colliders a
+        /// lamp actually reached, and asking the lamp is the only answer that cannot leak light through a
+        /// wall: the lamp measured it when it was placed.
+        /// </summary>
+        static readonly List<Lantern> Active = new List<Lantern>();
+
+        public static int ActiveCount => Active.Count;
+        public static Lantern ActiveAt(int index) => index >= 0 && index < Active.Count ? Active[index] : null;
+
+        readonly HashSet<Collider2D> litColliders = new HashSet<Collider2D>();
+
         /// <summary>Rays of one reveal. Dense enough that two adjacent hits on a wall a room away merge.</summary>
         const int Rays = 192;
 
@@ -58,6 +71,12 @@ namespace EchoMaze.Gameplay
 
         public bool IsLit { get; private set; }
 
+        /// <summary>The radius this lamp actually draws, in world units.</summary>
+        public float RevealRadius => profile != null ? profile.lanternRevealRadius : 0f;
+
+        /// <summary>True when the lamp's own rays reached <paramref name="collider"/>.</summary>
+        public bool Lights(Collider2D collider) => collider != null && litColliders.Contains(collider);
+
         /// <summary>Segments the reveal is drawing. Read by the debug window and by the tests.</summary>
         public int RevealedSegments => reveal != null ? reveal.Count : 0;
 
@@ -68,6 +87,16 @@ namespace EchoMaze.Gameplay
             BuildVisuals();
             Lit();
         }
+
+        void OnEnable()
+        {
+            if (!Active.Contains(this))
+            {
+                Active.Add(this);
+            }
+        }
+
+        void OnDisable() => Active.Remove(this);
 
         void Awake()
         {
@@ -95,7 +124,7 @@ namespace EchoMaze.Gameplay
             }
 
             Light(transform.position);
-            if (drawn > 0)
+            if (drawn > 0 || litColliders.Count > 0)
             {
                 retryUntil = 0f;
             }
@@ -111,7 +140,7 @@ namespace EchoMaze.Gameplay
             IsLit = true;
             Dress();
             Light(transform.position);
-            if (drawn == 0)
+            if (drawn == 0 && litColliders.Count == 0)
             {
                 retryUntil = Time.time + 1f;
             }
@@ -132,6 +161,7 @@ namespace EchoMaze.Gameplay
             }
 
             reveal.Clear();
+            litColliders.Clear();
             float radius = profile.lanternRevealRadius;
             int mask = LayerMask.GetMask("EchoTarget");
 
@@ -145,6 +175,17 @@ namespace EchoMaze.Gameplay
                 var direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
                 RaycastHit2D hit = Physics2D.Raycast(origin, direction, radius, mask);
                 if (hit.collider == null || hit.distance <= 0.01f)
+                {
+                    continue;
+                }
+
+                litColliders.Add(hit.collider);
+
+                // A surface that has a textured skin is lit by that skin's own material: the shader
+                // takes the lamp's warm colour and the stone stays stone. Drawing the old memory lines
+                // on top of it as well painted a solid white band over the masonry, because a hundred
+                // overlapping translucent lines are not a highlight, they are a fill.
+                if (hit.collider.GetComponent<SurfaceVisual>() != null)
                 {
                     continue;
                 }

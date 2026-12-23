@@ -28,6 +28,15 @@ namespace EchoMaze.Levels
     [DefaultExecutionOrder(-20)]
     public abstract class GridLevel : MonoBehaviour
     {
+        // Draw order. Everything the level generates sits under the body (0) and its feet (-1); the
+        // remembered walls and arcs are on the Echo layer above it. Floors are lowest, then masonry.
+        const int FloorSortingOrder = -40;
+        const int SanctuarySortingOrder = -38;
+        const int WallSortingOrder = -30;
+        const int ObstacleSortingOrder = -28;
+        const int PropSortingOrder = -20;
+        const int ExitSortingOrder = -18;
+
         [SerializeField] protected EchoDirector director;
         [SerializeField] protected Player player;
         [SerializeField] protected LevelSession session;
@@ -117,6 +126,11 @@ namespace EchoMaze.Levels
                 var surface = go.AddComponent<EchoSurface>();
                 surface.kind = SurfaceKind.Plain;
                 surface.reflectivity = 1f;
+
+                // The wall the wave measured, drawn as masonry. Tiled, because a merged wall rect is
+                // often many cells long and one stretched stone would read as a painted stripe.
+                SurfaceVisual.Attach(go, SurfaceStyle.StoneWall, director, player, rect.Size(cellSize),
+                                     WallSortingOrder, tiled: true, proximity: true);
             }
         }
 
@@ -147,6 +161,12 @@ namespace EchoMaze.Levels
                 var surface = go.AddComponent<EchoSurface>();
                 surface.kind = SurfaceKind.Plain;
                 surface.reflectivity = 1f;
+
+                // The pillar's visible disc is slightly smaller than its texture, so this size puts the
+                // stone ring on the collider rather than sticking out into the corridor beside it.
+                SurfaceVisual.Attach(go, SurfaceStyle.StonePillar, director, player,
+                                     new Vector2(cellSize * 0.64f, cellSize * 0.64f), ObstacleSortingOrder,
+                                     proximity: true);
             }
 
             foreach (Vector2Int cell in grid.FindAll(MazeGrid.Box))
@@ -164,6 +184,10 @@ namespace EchoMaze.Levels
                 var surface = go.AddComponent<EchoSurface>();
                 surface.kind = SurfaceKind.Plain;
                 surface.reflectivity = 1f;
+
+                SurfaceVisual.Attach(go, SurfaceStyle.WoodCrate, director, player,
+                                     new Vector2(cellSize * 0.7f, cellSize * 0.7f), ObstacleSortingOrder,
+                                     proximity: true);
             }
         }
 
@@ -277,6 +301,11 @@ namespace EchoMaze.Levels
 
                 var zone = go.AddComponent<NoisyFloor>();
                 EchoTuningProfile profile = director.Profile;
+
+                // Glass is still learned by ear first: it appears when the body stands on the patch,
+                // which is the step that already told the room where the player is.
+                SurfaceVisual.Attach(go, SurfaceStyle.Glass, director, player, size, FloorSortingOrder,
+                                     tiled: true, proximity: true);
                 zone.Build(director, player, centre, size, profile.noisyFloorStepInterval);
                 zone.Noised += () => session?.Notice("the floor answers your step");
                 session?.RegisterResetHook(zone.ResetRun);
@@ -328,6 +357,12 @@ namespace EchoMaze.Levels
 
                 var zone = go.AddComponent<Sanctuary>();
                 zone.Build(player, session, centre, new Vector2(cellSize, cellSize));
+
+                // The dais has no echo collider: it is floor. It is revealed by standing on it, which is
+                // also the moment its promise (a checkpoint) becomes true.
+                SurfaceVisual.Attach(go, SurfaceStyle.Sanctuary, director, player,
+                                     new Vector2(cellSize * 0.96f, cellSize * 0.96f), SanctuarySortingOrder,
+                                     proximity: true);
                 var landmark = go.AddComponent<SoundLandmark>();
                 landmark.Build(new Color(0.54f, 0.63f, 0.72f, 1f), 1.1f, "sanctuary");
             }
@@ -352,6 +387,13 @@ namespace EchoMaze.Levels
             probe.isTrigger = true;
 
             go.AddComponent<LevelExit>().Build(session);
+
+            // The one light the game gives away. It pulses instead of flashing, so it reads as a place
+            // rather than as an echo that happens to be there.
+            SurfaceVisual.Attach(go, SurfaceStyle.ExitGate, director, player,
+                                 new Vector2(cellSize * 1.05f, cellSize * 1.05f), ExitSortingOrder,
+                                 always: true, pulse: true);
+
             var landmark = go.AddComponent<SoundLandmark>();
             landmark.Build(new Color(0.54f, 0.63f, 0.72f, 1f), 1.25f, "exit");
         }
@@ -502,6 +544,12 @@ namespace EchoMaze.Levels
                 surface.kind = SurfaceKind.Plain;
                 surface.reflectivity = 1f;
 
+                // On the marker, not the valve root: the marker is the collider the wave reads, so the
+                // wheel appears exactly when the wave says there is something hard there.
+                SurfaceVisual.Attach(marker, SurfaceStyle.MetalWheel, director, player,
+                                     new Vector2(cellSize * 0.75f, cellSize * 0.75f), PropSortingOrder,
+                                     proximity: true);
+
                 var valve = go.AddComponent<Valve>();
                 valve.Build(director, player, session, doors.ToArray());
                 session?.RegisterResetHook(valve.ResetRun);
@@ -529,6 +577,10 @@ namespace EchoMaze.Levels
                 var go = new GameObject("Plate " + i);
                 go.transform.SetParent(root, false);
                 go.transform.position = grid.WorldOfCell(cell.x, cell.y);
+
+                SurfaceVisual.Attach(go, SurfaceStyle.MetalPlate, director, player,
+                                     new Vector2(cellSize * 0.9f, cellSize * 0.9f), PropSortingOrder,
+                                     proximity: true);
 
                 var plate = go.AddComponent<ResonancePlate>();
                 bool fullCircle = i % 3 == 1;

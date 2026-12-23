@@ -289,6 +289,16 @@ namespace EchoMaze.Data
         [Tooltip("Brightness of the walls the lamp draws. Above wall memory and below an arc: this is light, not memory and not a wave.")]
         [Range(0.05f, 1f)] public float lanternRevealAlpha = 0.6f;
 
+        [Header("Revealed surfaces")]
+        [Tooltip("Seconds a textured wall, door or object stays bright after the wave crest reaches it. Long enough to read the masonry, short enough that the room still returns to black.")]
+        [Range(0.2f, 8f)] public float surfaceWaveGlowSeconds = 2.2f;
+        [Tooltip("Colour of the echo on a revealed surface. Cyan, like every wave in the game; the texture underneath is what changes.")]
+        public Color surfaceWaveColor = new Color(0.55f, 0.93f, 1f, 1f);
+        [Tooltip("How close the body must be for a wall to show its material. About half a cell: touching the room is the cheapest way to read it, and this is the visual half of that deal. Zero disables the proximity reveal entirely.")]
+        [Range(0f, 4f)] public float surfaceProximityRadius = 0.9f;
+        [Tooltip("Seconds a revealed surface takes to fade out once the wave, lamp or body has left it. The dissolve is what stops a wall from switching off in one frame.")]
+        [Range(0.05f, 6f)] public float surfaceFadeSeconds = 0.7f;
+
         [Header("Footprint trail")]
         [Tooltip("Seconds a footprint stays before it is gone. Also sizes the ring buffer.")]
         [Range(1f, 10f)] public float trailSeconds = 4f;

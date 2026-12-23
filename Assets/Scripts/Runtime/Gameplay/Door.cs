@@ -25,14 +25,17 @@ namespace EchoMaze.Gameplay
     [DisallowMultipleComponent]
     public sealed class Door : MonoBehaviour, IInteractable
     {
-        /// <summary>Depth of the leaf along the passage, as a fraction of the cell. Thin: it is a door, not a wall.</summary>
-        const float ThicknessCells = 0.1f;
+        /// <summary>
+        /// Depth of the leaf along the passage, as a fraction of the cell. Thicker than a real door on
+        /// purpose: at a tenth of a cell the leaf is a six-pixel bar and the wood, straps and handle the
+        /// art draws cannot be seen at all. Still unmistakably a door, not a wall.
+        /// </summary>
+        const float ThicknessCells = 0.17f;
 
         [Header("Leaf")]
-        [Tooltip("Colour of the drawn leaf. Amber is the colour the victory map already uses for doors, so the " +
-                 "object and its map symbol agree; it is deliberately neither the cyan of the wave nor the " +
-                 "orange of a living thing.")]
-        [SerializeField] Color leafColor = new Color(0.85f, 0.6f, 0.22f, 1f);
+        [Tooltip("Tint of the drawn leaf. Warm and almost neutral: the leaf's wood and iron come from the " +
+                 "generated texture, so this only decides whether the door reads warm or cold under the wave.")]
+        [SerializeField] Color leafColor = new Color(1f, 0.93f, 0.82f, 1f);
         [Tooltip("Sorting order on the Default layer. -1 keeps the leaf behind the player; the Echo layer sorts " +
                  "above Default and is for things meant to read over the body (touch marks, arcs).")]
         [SerializeField] int leafSortingOrder = -1;
@@ -52,8 +55,6 @@ namespace EchoMaze.Gameplay
                  "undiscovered door costs no draw call.")]
         [SerializeField, Range(0.02f, 1f)] float fadeSeconds = 0.25f;
 
-        const int LeafTextureEdge = 4;
-
         EchoDirector director;
         Player player;
         Collider2D leafCollider;
@@ -62,7 +63,8 @@ namespace EchoMaze.Gameplay
 
         Transform hinge;
         SpriteRenderer leaf;
-        Sprite leafSprite;
+        SpriteRenderer[] hardware;
+        MaterialPropertyBlock leafBlock;
         Vector2 leafPosition;
         float leafLength = 2f;
         float leafThickness = 0.2f;
@@ -71,6 +73,8 @@ namespace EchoMaze.Gameplay
         float shown;
         float swung;
         float revealedUntil = float.NegativeInfinity;
+        float waveUntil = float.NegativeInfinity;
+        float nextLampPoll;
         bool built;
 
         ContactFilter2D revealFilter;
@@ -209,6 +213,17 @@ namespace EchoMaze.Gameplay
                 revealedUntil = Mathf.Max(revealedUntil, Time.time + fadeSeconds);
             }
 
+            // A lamp beside the doorway is light the player already paid for. The lamp knows which
+            // colliders it reached, so asking it here cannot light a leaf through a wall.
+            if (Time.time >= nextLampPoll)
+            {
+                nextLampPoll = Time.time + 0.2f;
+                if (leafCollider != null && LanternLights(leafCollider))
+                {
+                    revealedUntil = Mathf.Max(revealedUntil, Time.time + fadeSeconds);
+                }
+            }
+
             float targetAlpha = Time.time < revealedUntil ? 1f : 0f;
             float targetSwing = IsClosed ? 0f : 1f;
             bool changed = false;
@@ -225,7 +240,7 @@ namespace EchoMaze.Gameplay
                 changed = true;
             }
 
-            if (changed)
+            if (changed || shown > 0.002f)
             {
                 ApplyLeaf();
             }
@@ -254,7 +269,7 @@ namespace EchoMaze.Gameplay
             if (!ping.fullCircle && distance > 1e-4f)
             {
                 Vector2 aim = new Vector2(Mathf.Cos(ping.aimAngleRad), Mathf.Sin(ping.aimAngleRad));
-                if (Vector2.Angle(toDoor, aim) > ping.coneHalfRad)
+                if (Vector2.Angle(toDoor, aim) > ping.coneHalfRad * Mathf.Rad2Deg)
                 {
                     return;
                 }
@@ -263,6 +278,7 @@ namespace EchoMaze.Gameplay
             if (Peek(ping.origin, leafPosition))
             {
                 Reveal();
+                waveUntil = Mathf.Max(waveUntil, Time.time + WaveTail);
             }
         }
 
@@ -305,13 +321,55 @@ namespace EchoMaze.Gameplay
             var leafObject = new GameObject(name + " leaf");
             leafObject.transform.SetParent(hinge, false);
             leafObject.transform.localPosition = new Vector3(leafLength * 0.5f, 0f, 0f);
-            leafObject.transform.localScale = new Vector3(leafLength, leafThickness, 1f);
 
-            leafSprite = BuildLeafSprite();
+            Sprite sprite = SurfaceArt.SpriteOf(SurfaceStyle.WoodDoor);
+            Vector2 native = sprite != null ? sprite.bounds.size : Vector2.one;
+            leafObject.transform.localScale = new Vector3(
+                leafLength / Mathf.Max(0.001f, native.x),
+                leafThickness / Mathf.Max(0.001f, native.y), 1f);
+
+            leafBlock = new MaterialPropertyBlock();
             leaf = leafObject.AddComponent<SpriteRenderer>();
-            leaf.sprite = leafSprite;
+            leaf.sprite = sprite;
+            leaf.sharedMaterial = SurfaceArt.Material;
+            leaf.sortingLayerName = "Default";
             leaf.sortingOrder = leafSortingOrder;
             leaf.enabled = false;
+
+            BuildHardware();
+        }
+
+        /// <summary>
+        /// A hinge boss and a latch boss at the two ends of the leaf. They are the thing that makes the
+        /// door read as a made object at a glance: a bar is a plank, a bar with iron at both ends is a door.
+        /// </summary>
+        void BuildHardware()
+        {
+            Sprite capSprite = SurfaceArt.SpriteOf(SurfaceStyle.MetalPlate);
+            if (capSprite == null)
+            {
+                return;
+            }
+
+            Vector2 native = capSprite.bounds.size;
+            float scale = 0.36f / Mathf.Max(0.001f, Mathf.Max(native.x, native.y));
+            hardware = new SpriteRenderer[2];
+
+            for (int i = 0; i < hardware.Length; i++)
+            {
+                var cap = new GameObject(i == 0 ? "Door hinge boss" : "Door latch boss");
+                cap.transform.SetParent(hinge, false);
+                cap.transform.localPosition = new Vector3(i == 0 ? 0.16f : leafLength - 0.16f, 0f, 0f);
+                cap.transform.localScale = Vector3.one * scale;
+
+                var renderer = cap.AddComponent<SpriteRenderer>();
+                renderer.sprite = capSprite;
+                renderer.sharedMaterial = SurfaceArt.Material;
+                renderer.sortingLayerName = "Default";
+                renderer.sortingOrder = leafSortingOrder + 1;
+                renderer.enabled = false;
+                hardware[i] = renderer;
+            }
         }
 
         /// <summary>
@@ -347,10 +405,40 @@ namespace EchoMaze.Gameplay
             float swing = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(swung));
             hinge.localRotation = Quaternion.Euler(0f, 0f, closedAngle + 90f * swingSign * swing);
 
-            Color color = leafColor;
-            color.a *= Mathf.Clamp01(shown);
-            leaf.color = color;
-            leaf.enabled = shown > 0.002f;
+            float reveal = Mathf.Clamp01(shown);
+            float wave = WaveLevel();
+            float lamp = LampLevel();
+
+            leafBlock.SetFloat("_Reveal", reveal);
+            Color waveColour = director != null && director.Profile != null
+                ? director.Profile.surfaceWaveColor
+                : new Color(0.55f, 0.93f, 1f, 1f);
+            leafBlock.SetVector("_Wave", new Vector4(waveColour.r, waveColour.g, waveColour.b, wave));
+            Color lampColour = director != null && director.Profile != null
+                ? director.Profile.lanternColor
+                : new Color(1f, 0.78f, 0.45f, 1f);
+            leafBlock.SetVector("_Light", new Vector4(lampColour.r, lampColour.g, lampColour.b, lamp));
+            leafBlock.SetFloat("_Pulse", 0f);
+            leaf.SetPropertyBlock(leafBlock);
+
+            leaf.color = leafColor;
+            leaf.enabled = reveal > 0.002f;
+
+            if (hardware != null)
+            {
+                for (int i = 0; i < hardware.Length; i++)
+                {
+                    SpriteRenderer cap = hardware[i];
+                    if (cap == null)
+                    {
+                        continue;
+                    }
+
+                    cap.SetPropertyBlock(leafBlock);
+                    cap.color = new Color(0.78f, 0.86f, 0.9f, 1f);
+                    cap.enabled = leaf.enabled;
+                }
+            }
         }
 
         void ApplyBlocks()
@@ -361,24 +449,64 @@ namespace EchoMaze.Gameplay
             }
         }
 
-        /// <summary>
-        /// Generated, not imported: the leaf is a bar, not art, and every scene with doors is built from code,
-        /// so a sprite asset would have to be committed and referenced for one rectangle. Not serialised, so
-        /// this does not break the week-1 rule about runtime sprites in scenes.
-        /// </summary>
-        static Sprite BuildLeafSprite()
+        const float WaveTail = 1.1f;
+
+        static bool LanternLights(Collider2D collider)
         {
-            var texture = new Texture2D(LeafTextureEdge, LeafTextureEdge, TextureFormat.RGBA32, false);
-            var white = new Color[LeafTextureEdge * LeafTextureEdge];
-            for (int i = 0; i < white.Length; i++)
+            for (int i = 0; i < Lantern.ActiveCount; i++)
             {
-                white[i] = Color.white;
+                Lantern lamp = Lantern.ActiveAt(i);
+                if (lamp != null && lamp.IsLit && lamp.Lights(collider))
+                {
+                    return true;
+                }
             }
 
-            texture.SetPixels(white);
-            texture.Apply();
-            return Sprite.Create(texture, new Rect(0f, 0f, LeafTextureEdge, LeafTextureEdge),
-                                 new Vector2(0.5f, 0.5f), LeafTextureEdge);
+            return false;
+        }
+
+        float WaveLevel()
+        {
+            float remaining = waveUntil - Time.time;
+            if (remaining <= 0f)
+            {
+                return 0f;
+            }
+
+            float t = Mathf.Clamp01(remaining / WaveTail);
+            return t * t;
+        }
+
+        float LampLevel()
+        {
+            if (director == null || leafCollider == null)
+            {
+                return 0f;
+            }
+
+            float best = 0f;
+            for (int i = 0; i < Lantern.ActiveCount; i++)
+            {
+                Lantern lamp = Lantern.ActiveAt(i);
+                if (lamp == null || !lamp.IsLit || !lamp.Lights(leafCollider))
+                {
+                    continue;
+                }
+
+                float radius = lamp.RevealRadius;
+                float distance = Vector2.Distance(lamp.transform.position, leafPosition);
+                float fadeFraction = director.Profile != null
+                    ? director.Profile.lanternEdgeFadeFraction
+                    : 0.35f;
+                float edge = Mathf.Max(0.1f, fadeFraction) * radius;
+                float level = Mathf.Clamp01((radius - distance) / Mathf.Max(0.05f, edge));
+                if (level > best)
+                {
+                    best = level;
+                }
+            }
+
+            return Mathf.SmoothStep(0f, 1f, best);
         }
 
         void OnDestroy()
@@ -386,16 +514,6 @@ namespace EchoMaze.Gameplay
             if (director != null)
             {
                 director.PingEmitted -= OnPing;
-            }
-
-            if (leafSprite != null)
-            {
-                if (leafSprite.texture != null)
-                {
-                    Destroy(leafSprite.texture);
-                }
-
-                Destroy(leafSprite);
             }
         }
     }

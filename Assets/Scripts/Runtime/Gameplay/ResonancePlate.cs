@@ -67,7 +67,7 @@ namespace EchoMaze.Gameplay
             if (!ping.fullCircle && distance > 1e-4f)
             {
                 Vector2 aim = new Vector2(Mathf.Cos(ping.aimAngleRad), Mathf.Sin(ping.aimAngleRad));
-                if (Vector2.Angle(here - ping.origin, aim) > ping.coneHalfRad)
+                if (Vector2.Angle(here - ping.origin, aim) > ping.coneHalfRad * Mathf.Rad2Deg)
                 {
                     return;
                 }
