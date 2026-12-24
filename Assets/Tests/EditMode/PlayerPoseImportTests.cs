@@ -84,9 +84,9 @@ namespace EchoMaze.Tests
 
         static string[] WiredWalkFrames() => WalkFrames;
 
-        // The front and back walk sheets were re-cut onto a 256 px canvas with the figure centred, at PPU
-        // 230, so the drawn silhouette stays the stills' ~0.99 world units tall. The canvas is therefore
-        // 1.113 world units, not the stills' 1.6 and not the side cycle's 1.041.
+        // The front, back and 3/4 diagonal walk sheets were re-cut onto a 256 px canvas with the figure
+        // centred, at PPU 230, so the drawn silhouette stays the stills' ~0.99 world units tall. The canvas
+        // is therefore 1.113 world units, not the stills' 1.6 and not the side cycle's 1.041.
         const float VerticalWalkCanvasWorldSize = 256f / 230f;
 
         static readonly string[] VerticalWalkFrames =
@@ -102,7 +102,19 @@ namespace EchoMaze.Tests
             "Assets/Art/Sprites/Player/WalkBack/Frame_2.png",
             "Assets/Art/Sprites/Player/WalkBack/Frame_3.png",
             "Assets/Art/Sprites/Player/WalkBack/Frame_4.png",
-            "Assets/Art/Sprites/Player/WalkBack/Frame_5.png"
+            "Assets/Art/Sprites/Player/WalkBack/Frame_5.png",
+            "Assets/Art/Sprites/Player/WalkDiagonalDown/Frame_0.png",
+            "Assets/Art/Sprites/Player/WalkDiagonalDown/Frame_1.png",
+            "Assets/Art/Sprites/Player/WalkDiagonalDown/Frame_2.png",
+            "Assets/Art/Sprites/Player/WalkDiagonalDown/Frame_3.png",
+            "Assets/Art/Sprites/Player/WalkDiagonalDown/Frame_4.png",
+            "Assets/Art/Sprites/Player/WalkDiagonalDown/Frame_5.png",
+            "Assets/Art/Sprites/Player/WalkDiagonalUp/Frame_0.png",
+            "Assets/Art/Sprites/Player/WalkDiagonalUp/Frame_1.png",
+            "Assets/Art/Sprites/Player/WalkDiagonalUp/Frame_2.png",
+            "Assets/Art/Sprites/Player/WalkDiagonalUp/Frame_3.png",
+            "Assets/Art/Sprites/Player/WalkDiagonalUp/Frame_4.png",
+            "Assets/Art/Sprites/Player/WalkDiagonalUp/Frame_5.png"
         };
 
         [TestCaseSource(nameof(WiredVerticalWalkFrames))]

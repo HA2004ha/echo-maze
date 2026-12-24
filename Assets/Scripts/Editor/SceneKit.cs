@@ -118,6 +118,26 @@ namespace EchoMaze.EditorTools
             PoseFolder + "/WalkBack/Frame_5.png"
         };
 
+        static readonly string[] DiagonalDownWalkFramePaths =
+        {
+            PoseFolder + "/WalkDiagonalDown/Frame_0.png",
+            PoseFolder + "/WalkDiagonalDown/Frame_1.png",
+            PoseFolder + "/WalkDiagonalDown/Frame_2.png",
+            PoseFolder + "/WalkDiagonalDown/Frame_3.png",
+            PoseFolder + "/WalkDiagonalDown/Frame_4.png",
+            PoseFolder + "/WalkDiagonalDown/Frame_5.png"
+        };
+
+        static readonly string[] DiagonalUpWalkFramePaths =
+        {
+            PoseFolder + "/WalkDiagonalUp/Frame_0.png",
+            PoseFolder + "/WalkDiagonalUp/Frame_1.png",
+            PoseFolder + "/WalkDiagonalUp/Frame_2.png",
+            PoseFolder + "/WalkDiagonalUp/Frame_3.png",
+            PoseFolder + "/WalkDiagonalUp/Frame_4.png",
+            PoseFolder + "/WalkDiagonalUp/Frame_5.png"
+        };
+
         const string CursorRingPath = "Assets/Art/Sprites/Cursor_ring.png";
         const string CursorDotPath = "Assets/Art/Sprites/Cursor_dot.png";
         const string CursorHeadPath = "Assets/Art/Sprites/Cursor_head.png";
@@ -1049,6 +1069,22 @@ namespace EchoMaze.EditorTools
                 backWalkComplete &= backWalkFrames[i] != null;
             }
 
+            Sprite[] diagonalDownWalkFrames = new Sprite[DiagonalDownWalkFramePaths.Length];
+            bool diagonalDownWalkComplete = true;
+            for (int i = 0; i < DiagonalDownWalkFramePaths.Length; i++)
+            {
+                diagonalDownWalkFrames[i] = EnsureVerticalWalkSprite(DiagonalDownWalkFramePaths[i]);
+                diagonalDownWalkComplete &= diagonalDownWalkFrames[i] != null;
+            }
+
+            Sprite[] diagonalUpWalkFrames = new Sprite[DiagonalUpWalkFramePaths.Length];
+            bool diagonalUpWalkComplete = true;
+            for (int i = 0; i < DiagonalUpWalkFramePaths.Length; i++)
+            {
+                diagonalUpWalkFrames[i] = EnsureVerticalWalkSprite(DiagonalUpWalkFramePaths[i]);
+                diagonalUpWalkComplete &= diagonalUpWalkFrames[i] != null;
+            }
+
             Transform visuals = EnsureVisualsChild(player);
             var sprite = EnsureComponent<SpriteRenderer>(visuals.gameObject);
             sprite.sortingLayerName = "Default";
@@ -1082,6 +1118,16 @@ namespace EchoMaze.EditorTools
                 if (backWalkComplete)
                 {
                     SetReferenceArray(visual, "backWalkSprites", backWalkFrames);
+                }
+
+                if (diagonalDownWalkComplete)
+                {
+                    SetReferenceArray(visual, "diagonalDownWalkSprites", diagonalDownWalkFrames);
+                }
+
+                if (diagonalUpWalkComplete)
+                {
+                    SetReferenceArray(visual, "diagonalUpWalkSprites", diagonalUpWalkFrames);
                 }
 
                 // The hysteresis band is a fraction of a sector, so it is a function of the pose count and
@@ -1124,6 +1170,20 @@ namespace EchoMaze.EditorTools
                 Debug.LogWarning("Player back walk cycle missing under " + PoseFolder + "/WalkBack (need all of " +
                                  string.Join(", ", BackWalkFramePaths) + "); the still back stays in place.",
                                  player);
+            }
+
+            if (complete && !diagonalDownWalkComplete)
+            {
+                Debug.LogWarning("Player down-diagonal walk cycle missing under " + PoseFolder +
+                                 "/WalkDiagonalDown (need all of " + string.Join(", ", DiagonalDownWalkFramePaths) +
+                                 "); the still 3/4 front stays in place.", player);
+            }
+
+            if (complete && !diagonalUpWalkComplete)
+            {
+                Debug.LogWarning("Player up-diagonal walk cycle missing under " + PoseFolder +
+                                 "/WalkDiagonalUp (need all of " + string.Join(", ", DiagonalUpWalkFramePaths) +
+                                 "); the still 3/4 back stays in place.", player);
             }
 
             EnsureSoleListener(player);

@@ -3042,6 +3042,20 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 9288cf2e0eaebc66788bf127fc9fde67, type: 3}
   - {fileID: 21300000, guid: bfa86507bf2f3f94280a7a6c85a1d9fd, type: 3}
   - {fileID: 21300000, guid: 202585b18bf1aedc7b710b6332488c10, type: 3}
+  diagonalDownWalkSprites:
+  - {fileID: 21300000, guid: da13a85edc49e2d66b5a76108914e107, type: 3}
+  - {fileID: 21300000, guid: f611da4cbcd7c3ddf8f3c41ef30bcd36, type: 3}
+  - {fileID: 21300000, guid: 243f65fc64d1ab1f9b0fe817f7be557f, type: 3}
+  - {fileID: 21300000, guid: 43ad1ef83a6b09ea0b49998af0c9fc0f, type: 3}
+  - {fileID: 21300000, guid: 858ce717a7d407a50986e2e3e74ad82b, type: 3}
+  - {fileID: 21300000, guid: f7686353e3605fde8bf94d0a80175af7, type: 3}
+  diagonalUpWalkSprites:
+  - {fileID: 21300000, guid: 448b80d14bcf557a1a35642559e8eeb3, type: 3}
+  - {fileID: 21300000, guid: 43bdc7363bb34cb61b4bd7b0da908a44, type: 3}
+  - {fileID: 21300000, guid: 77fd881c65d7bdb80ae83ed601702096, type: 3}
+  - {fileID: 21300000, guid: 02e16fee56ff79eb996f67fc0225536b, type: 3}
+  - {fileID: 21300000, guid: 8dd5c68e76bf109e0ac1db19568f50d8, type: 3}
+  - {fileID: 21300000, guid: 086fd0705cfe131ef93b4189866b07a3, type: 3}
   breatheAmplitude: 0.012
   breatheHz: 0.4
   bobHeight: 0.03

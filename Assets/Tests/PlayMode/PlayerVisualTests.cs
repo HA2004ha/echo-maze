@@ -48,6 +48,8 @@ namespace EchoMaze.Tests.PlayMode
         SpriteRenderer verticalSprite;
         Sprite[] frontWalkPoses;
         Sprite[] backWalkPoses;
+        Sprite[] diagonalDownWalkPoses;
+        Sprite[] diagonalUpWalkPoses;
 
         // The visual cases want a stride long enough that a runner frame or two cannot move the phase past
         // their assertions. In the game the period is footstepStride / speed (0.25 s at the default walk);
@@ -136,7 +138,7 @@ namespace EchoMaze.Tests.PlayMode
         /// the main fixture because the absence of these arrays is the compatibility case every older
         /// test depends on: a scene saved before the sheets landed keeps its stills.
         /// </summary>
-        void BuildVerticalWalkRig(bool wireCycles = true)
+        void BuildVerticalWalkRig(bool wireCycles = true, bool wireDiagonalCycles = false)
         {
             frontWalkPoses = new Sprite[6];
             for (int i = 0; i < frontWalkPoses.Length; i++)
@@ -148,6 +150,18 @@ namespace EchoMaze.Tests.PlayMode
             for (int i = 0; i < backWalkPoses.Length; i++)
             {
                 backWalkPoses[i] = MakePose("test back walk " + i);
+            }
+
+            diagonalDownWalkPoses = new Sprite[6];
+            for (int i = 0; i < diagonalDownWalkPoses.Length; i++)
+            {
+                diagonalDownWalkPoses[i] = MakePose("test diagonal down walk " + i);
+            }
+
+            diagonalUpWalkPoses = new Sprite[6];
+            for (int i = 0; i < diagonalUpWalkPoses.Length; i++)
+            {
+                diagonalUpWalkPoses[i] = MakePose("test diagonal up walk " + i);
             }
 
             GameObject go = New("rig vertical visual", false);
@@ -173,6 +187,11 @@ namespace EchoMaze.Tests.PlayMode
             {
                 Wire(verticalVisual, "frontWalkSprites", frontWalkPoses);
                 Wire(verticalVisual, "backWalkSprites", backWalkPoses);
+            }
+            if (wireDiagonalCycles)
+            {
+                Wire(verticalVisual, "diagonalDownWalkSprites", diagonalDownWalkPoses);
+                Wire(verticalVisual, "diagonalUpWalkSprites", diagonalUpWalkPoses);
             }
 
             GameObject child = new GameObject("Visuals");
@@ -444,8 +463,106 @@ namespace EchoMaze.Tests.PlayMode
 
             Assert.AreEqual(PlayerPose.DiagonalDownRight, verticalVisual.CurrentPose);
             Assert.AreEqual(diagonalDownPose, verticalSprite.sprite,
-                "the front frames are a straight-on view; reusing them on a 3/4 turn would snap the " +
-                "character round whenever the movement crossed a sector boundary");
+                "a scene built before the 3/4 cycles landed has only the cardinals and keeps its still");
+        }
+
+        [UnityTest]
+        public IEnumerator WalkingDownLeft_WithTheDiagonalWalkCycle_PlaysDownFramesUnflipped()
+        {
+            BuildVerticalWalkRig(wireDiagonalCycles: true);
+            WalkVertical(new Vector2(-1f, -1f).normalized);
+            WireStepClock(verticalPlayer, Stride * 0.5f);
+            yield return null;
+
+            Assert.AreEqual(PlayerPose.DiagonalDownLeft, verticalVisual.CurrentPose);
+            int expected = PlayerFacing.WalkFrameIndex(verticalVisual.Phase, diagonalDownWalkPoses.Length / 2);
+            Assert.AreEqual(diagonalDownWalkPoses[expected], verticalSprite.sprite,
+                "the 3/4 front cycle is a two-step six-frame loop like the straight front one");
+            Assert.IsFalse(verticalSprite.flipX,
+                "the 3/4 walk frames are authored facing screen left, so down-left needs no mirror");
+        }
+
+        [UnityTest]
+        public IEnumerator WalkingDownRight_WithTheDiagonalWalkCycle_MirrorsTheSameDownFrames()
+        {
+            BuildVerticalWalkRig(wireDiagonalCycles: true);
+            WalkVertical(new Vector2(1f, -1f).normalized);
+            WireStepClock(verticalPlayer, Stride * 0.5f);
+            yield return null;
+
+            Assert.AreEqual(PlayerPose.DiagonalDownRight, verticalVisual.CurrentPose);
+            int expected = PlayerFacing.WalkFrameIndex(verticalVisual.Phase, diagonalDownWalkPoses.Length / 2);
+            Assert.AreEqual(diagonalDownWalkPoses[expected], verticalSprite.sprite);
+            Assert.IsTrue(verticalSprite.flipX,
+                "down-right reuses the leftward-authored 3/4 front frames mirrored");
+        }
+
+        [UnityTest]
+        public IEnumerator WalkingUpLeft_WithTheDiagonalWalkCycle_PlaysUpFramesUnflipped()
+        {
+            BuildVerticalWalkRig(wireDiagonalCycles: true);
+            WalkVertical(new Vector2(-1f, 1f).normalized);
+            WireStepClock(verticalPlayer, Stride * 0.5f);
+            yield return null;
+
+            Assert.AreEqual(PlayerPose.DiagonalUpLeft, verticalVisual.CurrentPose);
+            int expected = PlayerFacing.WalkFrameIndex(verticalVisual.Phase, diagonalUpWalkPoses.Length / 2);
+            Assert.AreEqual(diagonalUpWalkPoses[expected], verticalSprite.sprite);
+            Assert.IsFalse(verticalSprite.flipX);
+        }
+
+        [UnityTest]
+        public IEnumerator WalkingUpRight_WithTheDiagonalWalkCycle_MirrorsTheSameUpFrames()
+        {
+            BuildVerticalWalkRig(wireDiagonalCycles: true);
+            WalkVertical(new Vector2(1f, 1f).normalized);
+            WireStepClock(verticalPlayer, Stride * 0.5f);
+            yield return null;
+
+            Assert.AreEqual(PlayerPose.DiagonalUpRight, verticalVisual.CurrentPose);
+            int expected = PlayerFacing.WalkFrameIndex(verticalVisual.Phase, diagonalUpWalkPoses.Length / 2);
+            Assert.AreEqual(diagonalUpWalkPoses[expected], verticalSprite.sprite);
+            Assert.IsTrue(verticalSprite.flipX);
+        }
+
+        [UnityTest]
+        public IEnumerator TheDiagonalHalves_AlternateWhenTheStepClockWraps()
+        {
+            BuildVerticalWalkRig(wireDiagonalCycles: true);
+            WalkVertical(new Vector2(-1f, -1f).normalized);
+
+            WireStepClock(verticalPlayer, Stride * 0.98f);
+            yield return null;
+            Assert.AreEqual(diagonalDownWalkPoses[0], verticalSprite.sprite,
+                "the first footstep starts on the down-diagonal contact frame");
+
+            WireStepClock(verticalPlayer, Stride * 0.01f);
+            yield return null;
+            WireStepClock(verticalPlayer, Stride);
+            yield return null;
+            Assert.AreEqual(diagonalDownWalkPoses[3], verticalSprite.sprite,
+                "the second footstep lands on the opposite contact frame");
+        }
+
+        [UnityTest]
+        public IEnumerator HoldingShiftOrStopping_OnADiagonal_ReturnsToTheStill()
+        {
+            BuildVerticalWalkRig(wireDiagonalCycles: true);
+            WalkVertical(new Vector2(-1f, -1f).normalized);
+            WireStepClock(verticalPlayer, Stride * 0.5f);
+            yield return null;
+            CollectionAssert.Contains(diagonalDownWalkPoses, verticalSprite.sprite);
+
+            HoldVerticalShift(true);
+            yield return null;
+            Assert.AreEqual(diagonalDownPose, verticalSprite.sprite,
+                "a silent diagonal step is the still 3/4 front");
+
+            HoldVerticalShift(false);
+            verticalBody.linearVelocity = Vector2.zero;
+            yield return null;
+            Assert.AreEqual(diagonalDownPose, verticalSprite.sprite,
+                "stopping on a diagonal returns to the still");
         }
 
         /// <summary>

@@ -58,6 +58,12 @@ namespace EchoMaze.Gameplay
         [Tooltip("The six-frame back walk cycle in the same two-step contact/pass/swing order as the front " +
                  "one.")]
         [SerializeField] Sprite[] backWalkSprites = new Sprite[0];
+        [Tooltip("The six-frame down-diagonal (3/4 front) walk cycle, authored facing screen left like " +
+                 "Player_34_front and spanning the same two-step stride.")]
+        [SerializeField] Sprite[] diagonalDownWalkSprites = new Sprite[0];
+        [Tooltip("The six-frame up-diagonal (3/4 back) walk cycle, authored facing screen left like " +
+                 "Player_34_back and spanning the same two-step stride.")]
+        [SerializeField] Sprite[] diagonalUpWalkSprites = new Sprite[0];
 
         [Header("Idle breath")]
         [Tooltip("Fractional vertical scale swing while standing still. 0.012 of an 89 pixel body is about " +
@@ -119,6 +125,8 @@ namespace EchoMaze.Gameplay
         Sprite[] walkCycle;
         Sprite[] frontWalkCycle;
         Sprite[] backWalkCycle;
+        Sprite[] diagonalDownWalkCycle;
+        Sprite[] diagonalUpWalkCycle;
         int stepParity;
         float lastPhase;
         bool wasWalking;
@@ -144,6 +152,8 @@ namespace EchoMaze.Gameplay
             walkCycle = UsableWalkCycle(walkRightSprites);
             frontWalkCycle = UsableWalkCycle(frontWalkSprites);
             backWalkCycle = UsableWalkCycle(backWalkSprites);
+            diagonalDownWalkCycle = UsableWalkCycle(diagonalDownWalkSprites);
+            diagonalUpWalkCycle = UsableWalkCycle(diagonalUpWalkSprites);
             ApplyPose(PlayerFacing.Resolve(body.linearVelocity, player.AimRadians));
 
             // The first answer is not a change, and the dwell is only meant to space real ones out.
@@ -315,11 +325,11 @@ namespace EchoMaze.Gameplay
         }
 
         /// <summary>
-        /// The one place the renderer is written. The three loud-walk poses have a frame cycle to play
-        /// while the player is walking loudly and their still otherwise; the diagonals keep their stills.
-        /// <c>flipX</c> is recomputed from the file actually chosen, because the side cycle is authored
-        /// facing screen right like the still profile and so the same mirror rule applies to both, while
-        /// the front and back frames are authored facing the camera and never mirror.
+        /// The one place the renderer is written. Every loud-walk pose has a frame cycle to play while the
+        /// player is walking loudly and its still otherwise. <c>flipX</c> is recomputed from the file
+        /// actually chosen, because the side cycle is authored facing screen right like the still profile,
+        /// the two 3/4 cycles are authored facing screen left like their stills, and the front/back frames
+        /// face the camera and never mirror.
         /// </summary>
         void ApplySprite(PlayerPose pose, bool playWalkCycle)
         {
@@ -337,6 +347,14 @@ namespace EchoMaze.Gameplay
                 else if (backWalkCycle != null && pose == PlayerPose.Back)
                 {
                     file = backWalkCycle[VerticalWalkFrameIndex(backWalkCycle.Length)];
+                }
+                else if (diagonalDownWalkCycle != null && IsDiagonalDown(pose))
+                {
+                    file = diagonalDownWalkCycle[VerticalWalkFrameIndex(diagonalDownWalkCycle.Length)];
+                }
+                else if (diagonalUpWalkCycle != null && IsDiagonalUp(pose))
+                {
+                    file = diagonalUpWalkCycle[VerticalWalkFrameIndex(diagonalUpWalkCycle.Length)];
                 }
             }
 
@@ -362,13 +380,23 @@ namespace EchoMaze.Gameplay
         }
 
         /// <summary>
-        /// The two poses the walk cycle can draw. The delivered cycle is a side view, so the diagonals
-        /// keep their stills; using it on a diagonal would snap the character a quarter-turn sideways
-        /// whenever the movement crossed a sector boundary.
+        /// The two poses the side cycle can draw. Using the profile on a diagonal would snap the character
+        /// a quarter-turn sideways whenever the movement crossed a sector boundary; the diagonals have
+        /// their own 3/4 cycles instead.
         /// </summary>
         static bool IsProfile(PlayerPose pose)
         {
             return pose == PlayerPose.ProfileLeft || pose == PlayerPose.ProfileRight;
+        }
+
+        static bool IsDiagonalDown(PlayerPose pose)
+        {
+            return pose == PlayerPose.DiagonalDownLeft || pose == PlayerPose.DiagonalDownRight;
+        }
+
+        static bool IsDiagonalUp(PlayerPose pose)
+        {
+            return pose == PlayerPose.DiagonalUpLeft || pose == PlayerPose.DiagonalUpRight;
         }
 
         /// <summary>
@@ -393,7 +421,27 @@ namespace EchoMaze.Gameplay
         /// </summary>
         bool IsAuthoredLeftward(Sprite file)
         {
-            return file == diagonalDownSprite || file == diagonalUpSprite;
+            return file == diagonalDownSprite || file == diagonalUpSprite
+                || Contains(diagonalDownWalkCycle, file)
+                || Contains(diagonalUpWalkCycle, file);
+        }
+
+        static bool Contains(Sprite[] frames, Sprite file)
+        {
+            if (frames == null)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < frames.Length; i++)
+            {
+                if (frames[i] == file)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>

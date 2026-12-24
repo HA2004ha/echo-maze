@@ -514,3 +514,27 @@ bands without Unity. The full plan and the shipped schema are
 **Reason:** the delivered sheets are real drawings with both feet, a weight-shift highlight and a passing pose, which the cut-from-still rig could only fake by translating two feet under a single silhouette. The sheets' 224 px columns were not aligned to the characters, so frames were extracted from their own alpha bounding boxes and ordered by the gait — the creased/lifted foot is the swing, the smooth lit foot is the planted contact, and the neutral frames sit between steps. Normalising each frame's figure centre removes the sheets' irregular per-frame placement; the runtime hop supplies the bob.
 
 **Cost:** the old `WalkUpDown` assets and `PlayerWalkArt` remain in the repository but are no longer wired by `SceneKit.EnsurePlayer`; the bootstrap and `PlayerPoseImportTests` now load and validate the twelve re-cut frames instead. `PlayerVisual` lost the foot-child rig and its sway/roll fields, so scenes must be rebuilt by the bootstrap to populate `frontWalkSprites`/`backWalkSprites`. Tests pin the two-step parity wrap, the still fallback, quiet/stop/diagonal behaviour, and the new sprite footprint.
+
+
+## 2026-12-24 — The diagonal 3/4 poses use delivered six-frame sheets
+
+**Decision:** the four diagonal poses now play 3/4 walking sheets (`34-front-walking-sheet.jpeg` and
+`34-back-walking-sheet.png`) instead of staying on their single stills. The two sheets were cut into
+`Assets/Art/Sprites/Player/WalkDiagonalDown/Frame_0..5.png` and `WalkDiagonalUp/Frame_0..5.png` on the same
+`256 × 256` at PPU `230` contract as `WalkFront`/`WalkBack`, with one constant scale per sheet so the higher
+resolution 34-back sheet draws at the same silhouette height without flattening its per-frame gait changes.
+`PlayerVisual` wires them as `diagonalDownWalkSprites`/`diagonalUpWalkSprites`, uses the same two-step parity
+clock as the front/back cycles, and mirrors them for the rightward diagonals because the 3/4 art is authored
+facing screen left. Missing arrays still fall back to `Player_34_front`/`Player_34_back`.
+
+**Reason:** the earlier front/back cycles solved the straight vertical walk, but the diagonals snapped back to
+a still whenever the player moved diagonally. The two 34 sheets are drawn for those exact turns, so playing
+them keeps the stride through the whole eight-way fan without changing the pose-resolver or adding an
+Animator. The front JPEG needs a matte cut; flood-filling the white paper from the sheet border keeps the
+enclosed bright cyan eyes opaque, and un-mixing the anti-aliased rim avoids a white fringe in the dark room.
+Order remains `contact right → pass → swing left → contact left → pass → swing right`, with the frame mapping
+and previews recorded in `Docs/Art/PlayerWalkOrder/`.
+
+**Cost:** twelve new `256²` sprites (six per sheet) and four serialized fields on `PlayerVisual`; scenes must
+be rebuilt by the bootstrap to populate them. `PlayerPoseImportTests` validates their footprint, and
+`PlayerVisualTests` pins the diagonal two-step parity, mirroring and quiet/stop fallback.
