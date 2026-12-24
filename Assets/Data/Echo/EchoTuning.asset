@@ -150,6 +150,10 @@ MonoBehaviour:
   lanternFlickerDepth: 0.16
   lanternEdgeFadeFraction: 0.35
   lanternRevealAlpha: 0.6
+  surfaceWaveGlowSeconds: 2.2
+  surfaceWaveColor: {r: 0.55, g: 0.93, b: 1, a: 1}
+  surfaceProximityRadius: 0.9
+  surfaceFadeSeconds: 0.7
   trailSeconds: 4
   trailStepDistance: 0.35
   trailColor: {r: 0.95, g: 0.88, b: 0.72, a: 1}

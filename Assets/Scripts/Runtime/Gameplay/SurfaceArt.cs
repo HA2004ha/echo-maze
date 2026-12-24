@@ -18,23 +18,26 @@ namespace EchoMaze.Gameplay
     }
 
     /// <summary>
-    /// The room's material library, drawn at runtime instead of imported.
+    /// The room's material library, loaded from the selected design theme with a procedural
+    /// fallback for tests and stripped builds.
     ///
     /// The level is generated from a grid, so every wall, pillar, crate and door is born as a
-    /// collider with no art reference. A texture asset would have to be committed and wired
-    /// into every scene, and the room-graph chapters are rebuilt from JSON at runtime with no
-    /// scene objects to wire. Generating the handful of surfaces once, from deterministic
-    /// numbers, keeps the level pipeline unchanged and lets the art be tuned in one file.
+    /// collider with no art reference. Loading the theme tiles from <c>Resources/Surfaces</c>
+    /// keeps the level pipeline unchanged and needs no scene wiring; the tiles are the
+    /// <c>theme-03-soft-monolith</c> set from <c>DesignVariants</c>.
     ///
-    /// The textures are deliberately authored for the shader in <c>RevealedSurface.shader</c>:
-    /// masonry with a top bevel, wood with iron straps, a carved stone dais, cracked glass. The
-    /// shader supplies the reveal, the cyan wave and the warm lamp light; these textures supply
-    /// the thing you recognise once the wave has painted it.
+    /// The textures are deliberately authored for the shader in <c>RevealedSurface.shader</c>.
+    /// The shader supplies the reveal, the cyan wave and the warm lamp light; these textures
+    /// supply the thing you recognise once the wave has painted it.
     /// </summary>
     public static class SurfaceArt
     {
         const int Tile = 256;
         const float PixelsPerUnit = 128f;
+
+        /// <summary>Theme tiles are 512 px on the same 2 m canvas as the 256 px procedural tiles.</summary>
+        const float ThemePixelsPerUnit = 256f;
+        const string ThemeFolder = "Surfaces/";
 
         static readonly Dictionary<SurfaceStyle, Sprite> sprites = new Dictionary<SurfaceStyle, Sprite>();
         static Material material;
@@ -86,12 +89,21 @@ namespace EchoMaze.Gameplay
             }
         }
 
-        /// <summary>One shared sprite per style. Generated on first use and never destroyed by an
-        /// individual object: a room may have eighty walls and all of them read the same stone.</summary>
+        /// <summary>One shared sprite per style. Loaded from the active theme on first use and never
+        /// destroyed by an individual object: a room may have eighty walls and all of them read the same
+        /// stone.</summary>
         public static Sprite SpriteOf(SurfaceStyle style)
         {
             if (sprites.TryGetValue(style, out Sprite sprite) && sprite != null)
             {
+                return sprite;
+            }
+
+            Texture2D theme = Resources.Load<Texture2D>(ThemeFolder + ThemeTileName(style));
+            if (theme != null)
+            {
+                sprite = MakeSprite(theme);
+                sprites[style] = sprite;
                 return sprite;
             }
 
@@ -146,6 +158,29 @@ namespace EchoMaze.Gameplay
         }
 
         // ------------------------------------------------------------------ sprite plumbing
+
+        /// <summary>The file name of a style's tile under <c>Resources/Surfaces</c>.</summary>
+        static string ThemeTileName(SurfaceStyle style)
+        {
+            switch (style)
+            {
+                case SurfaceStyle.StonePillar: return "pillar";
+                case SurfaceStyle.WoodCrate: return "crate";
+                case SurfaceStyle.WoodDoor: return "door";
+                case SurfaceStyle.MetalPlate: return "plate";
+                case SurfaceStyle.MetalWheel: return "wheel";
+                case SurfaceStyle.Sanctuary: return "sanctuary";
+                case SurfaceStyle.Glass: return "glass";
+                case SurfaceStyle.ExitGate: return "exit";
+                default: return "wall";
+            }
+        }
+
+        static Sprite MakeSprite(Texture2D texture)
+        {
+            return Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height),
+                                 new Vector2(0.5f, 0.5f), ThemePixelsPerUnit, 0, SpriteMeshType.FullRect);
+        }
 
         static Sprite MakeSprite(Color32[] pixels, int width, int height, TextureWrapMode wrap)
         {
