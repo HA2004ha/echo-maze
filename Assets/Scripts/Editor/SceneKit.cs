@@ -90,6 +90,34 @@ namespace EchoMaze.EditorTools
             PoseFolder + "/Walk/Frame_8.png"
         };
 
+        /// <summary>
+        /// The front and back walk cycles delivered on two six-frame sheets. Each sheet was re-cut onto a
+        /// 256 px canvas with the drawn silhouette centred, so at PPU 230 the figure is about 0.99 world
+        /// units tall — the same height as the front and back stills, unlike the side delivery whose own
+        /// canvas needs its own PPU.
+        /// </summary>
+        const float VerticalWalkPixelsPerUnit = 230f;
+
+        static readonly string[] FrontWalkFramePaths =
+        {
+            PoseFolder + "/WalkFront/Frame_0.png",
+            PoseFolder + "/WalkFront/Frame_1.png",
+            PoseFolder + "/WalkFront/Frame_2.png",
+            PoseFolder + "/WalkFront/Frame_3.png",
+            PoseFolder + "/WalkFront/Frame_4.png",
+            PoseFolder + "/WalkFront/Frame_5.png"
+        };
+
+        static readonly string[] BackWalkFramePaths =
+        {
+            PoseFolder + "/WalkBack/Frame_0.png",
+            PoseFolder + "/WalkBack/Frame_1.png",
+            PoseFolder + "/WalkBack/Frame_2.png",
+            PoseFolder + "/WalkBack/Frame_3.png",
+            PoseFolder + "/WalkBack/Frame_4.png",
+            PoseFolder + "/WalkBack/Frame_5.png"
+        };
+
         const string CursorRingPath = "Assets/Art/Sprites/Cursor_ring.png";
         const string CursorDotPath = "Assets/Art/Sprites/Cursor_dot.png";
         const string CursorHeadPath = "Assets/Art/Sprites/Cursor_head.png";
@@ -290,6 +318,15 @@ namespace EchoMaze.EditorTools
         public static Sprite EnsureWalkSprite(string path)
         {
             return EnsureCharacterSprite(path, WalkPixelsPerUnit);
+        }
+
+        /// <summary>
+        /// One frame of the front or back six-frame walk cycle. Same import contract as the stills and the
+        /// side cycle, with the PPU of the re-cut 256 px canvas.
+        /// </summary>
+        public static Sprite EnsureVerticalWalkSprite(string path)
+        {
+            return EnsureCharacterSprite(path, VerticalWalkPixelsPerUnit);
         }
 
         static Sprite EnsureCharacterSprite(string path, float pixelsPerUnit)
@@ -994,11 +1031,23 @@ namespace EchoMaze.EditorTools
                 walkComplete &= walkFrames[i] != null;
             }
 
-            // The up/down walk is derived from the two vertical stills rather than delivered as frames.
-            // It is generated here, before the scene is wired, for the same reason the stills are imported
-            // here: a scene must point at assets that exist and carry the right importer settings. Missing
-            // sources are a warning and fall back to the stills, never a barrier to building the scene.
-            PlayerWalkArt.RigSet upDownWalk = PlayerWalkArt.EnsureAll();
+            // The front and back walk cycles are frame sheets like the side one. Missing frames are a
+            // warning and fall back to the stills, never a barrier to building the scene.
+            Sprite[] frontWalkFrames = new Sprite[FrontWalkFramePaths.Length];
+            bool frontWalkComplete = true;
+            for (int i = 0; i < FrontWalkFramePaths.Length; i++)
+            {
+                frontWalkFrames[i] = EnsureVerticalWalkSprite(FrontWalkFramePaths[i]);
+                frontWalkComplete &= frontWalkFrames[i] != null;
+            }
+
+            Sprite[] backWalkFrames = new Sprite[BackWalkFramePaths.Length];
+            bool backWalkComplete = true;
+            for (int i = 0; i < BackWalkFramePaths.Length; i++)
+            {
+                backWalkFrames[i] = EnsureVerticalWalkSprite(BackWalkFramePaths[i]);
+                backWalkComplete &= backWalkFrames[i] != null;
+            }
 
             Transform visuals = EnsureVisualsChild(player);
             var sprite = EnsureComponent<SpriteRenderer>(visuals.gameObject);
@@ -1025,21 +1074,14 @@ namespace EchoMaze.EditorTools
                     SetReferenceArray(visual, "walkRightSprites", walkFrames);
                 }
 
-                if (upDownWalk.Complete)
+                if (frontWalkComplete)
                 {
-                    SetReference(visual, "frontWalkBodySprite", upDownWalk.Front.Body);
-                    SetReference(visual, "backWalkBodySprite", upDownWalk.Back.Body);
-                    SetReferenceArray(visual, "frontWalkFeetSprites",
-                                      new Object[] { upDownWalk.Front.Left, upDownWalk.Front.Right });
-                    SetReferenceArray(visual, "backWalkFeetSprites",
-                                      new Object[] { upDownWalk.Back.Left, upDownWalk.Back.Right });
+                    SetReferenceArray(visual, "frontWalkSprites", frontWalkFrames);
+                }
 
-                    // The children exist in the editor so their sorting order and layer are scene state,
-                    // but they stay disabled: at rest the full still is what is drawn, feet included. The
-                    // component enables them for the length of a loud up/down walk and hands the renderer
-                    // back to the still the moment it stops.
-                    EnsureFootChild(visuals, "Foot Left", upDownWalk.Front.Left);
-                    EnsureFootChild(visuals, "Foot Right", upDownWalk.Front.Right);
+                if (backWalkComplete)
+                {
+                    SetReferenceArray(visual, "backWalkSprites", backWalkFrames);
                 }
 
                 // The hysteresis band is a fraction of a sector, so it is a function of the pose count and
@@ -1070,11 +1112,18 @@ namespace EchoMaze.EditorTools
                                  player);
             }
 
-            if (complete && !upDownWalk.Complete)
+            if (complete && !frontWalkComplete)
             {
-                Debug.LogWarning("Player up/down walk art could not be derived under " +
-                                 PlayerWalkArt.SpriteFolder + " from Player_front.png and Player_back.png; " +
-                                 "the vertical poses keep their stills.", player);
+                Debug.LogWarning("Player front walk cycle missing under " + PoseFolder + "/WalkFront (need all of " +
+                                 string.Join(", ", FrontWalkFramePaths) + "); the still front stays in place.",
+                                 player);
+            }
+
+            if (complete && !backWalkComplete)
+            {
+                Debug.LogWarning("Player back walk cycle missing under " + PoseFolder + "/WalkBack (need all of " +
+                                 string.Join(", ", BackWalkFramePaths) + "); the still back stays in place.",
+                                 player);
             }
 
             EnsureSoleListener(player);
@@ -1171,34 +1220,6 @@ namespace EchoMaze.EditorTools
             renderer.sprite = sprite;
             renderer.sortingLayerName = "HUD";
             renderer.sortingOrder = order;
-
-            return child;
-        }
-
-        /// <summary>
-        /// A foot layer under <c>Visuals</c>: a full-canvas copy of one of the still's feet with a pivot at
-        /// the foot itself. It is disabled in the saved scene because the still already draws the feet;
-        /// <c>PlayerVisual</c> swaps the body/feet pair in only while the vertical walk is playing.
-        /// </summary>
-        static Transform EnsureFootChild(Transform visuals, string name, Sprite sprite)
-        {
-            Transform child = visuals.Find(name);
-            if (child == null)
-            {
-                GameObject created = new GameObject(name);
-                created.transform.SetParent(visuals, false);
-                child = created.transform;
-            }
-
-            child.localPosition = Vector3.zero;
-            child.localRotation = Quaternion.identity;
-            child.localScale = Vector3.one;
-
-            var renderer = EnsureComponent<SpriteRenderer>(child.gameObject);
-            renderer.sprite = sprite;
-            renderer.enabled = false;
-            renderer.sortingLayerName = "Default";
-            renderer.sortingOrder = -1;
 
             return child;
         }

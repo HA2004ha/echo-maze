@@ -39,18 +39,15 @@ namespace EchoMaze.Tests.PlayMode
         Sprite[] walkPoses;
         readonly List<Object> assets = new List<Object>();
 
-        // A second rig, built only by the vertical-walk cases. The main rig stays deliberately feetless:
-        // every older case above is asserting what a scene without the generated art draws.
-        Player feetPlayer;
-        PlayerVisual feetVisual;
-        Rigidbody2D feetBody;
-        SpriteRenderer feetSprite;
-        Sprite frontBodyPose;
-        Sprite backBodyPose;
-        Sprite[] frontFeetPoses;
-        Sprite[] backFeetPoses;
-        SpriteRenderer footLeft;
-        SpriteRenderer footRight;
+        // A second rig, built only by the vertical-walk cases. The main rig stays deliberately without the
+        // front/back cycles: every older case above is asserting what a scene built before those frames
+        // arrived draws.
+        Player verticalPlayer;
+        PlayerVisual verticalVisual;
+        Rigidbody2D verticalBody;
+        SpriteRenderer verticalSprite;
+        Sprite[] frontWalkPoses;
+        Sprite[] backWalkPoses;
 
         // The visual cases want a stride long enough that a runner frame or two cannot move the phase past
         // their assertions. In the game the period is footstepStride / speed (0.25 s at the default walk);
@@ -134,87 +131,61 @@ namespace EchoMaze.Tests.PlayMode
             return pose;
         }
 
-        Sprite MakeFoot(string name, Vector2 pivot)
-        {
-            var texture = new Texture2D(4, 4);
-            var foot = Sprite.Create(texture, new Rect(0f, 0f, 4f, 4f), pivot, 100f);
-            foot.name = name;
-            assets.Add(texture);
-            assets.Add(foot);
-            return foot;
-        }
-
         /// <summary>
-        /// The wired up/down rig: the stills replaced by a body layer, plus two children whose renderers
-        /// the visual drives. It is built separately from the main fixture because the absence of these
-        /// fields is the compatibility case every older test depends on.
+        /// The rig with the delivered front and back six-frame cycles wired. It is built separately from
+        /// the main fixture because the absence of these arrays is the compatibility case every older
+        /// test depends on: a scene saved before the sheets landed keeps its stills.
         /// </summary>
-        void BuildFeetRig(bool createFootChildren = true)
+        void BuildVerticalWalkRig(bool wireCycles = true)
         {
-            frontBodyPose = MakePose("test front body");
-            backBodyPose = MakePose("test back body");
-            frontFeetPoses = new[]
+            frontWalkPoses = new Sprite[6];
+            for (int i = 0; i < frontWalkPoses.Length; i++)
             {
-                MakeFoot("test front foot left", new Vector2(0.4f, 0.2f)),
-                MakeFoot("test front foot right", new Vector2(0.6f, 0.2f))
-            };
-            backFeetPoses = new[]
-            {
-                MakeFoot("test back foot left", new Vector2(0.4f, 0.2f)),
-                MakeFoot("test back foot right", new Vector2(0.6f, 0.2f))
-            };
+                frontWalkPoses[i] = MakePose("test front walk " + i);
+            }
 
-            GameObject go = New("rig feet visual", false);
+            backWalkPoses = new Sprite[6];
+            for (int i = 0; i < backWalkPoses.Length; i++)
+            {
+                backWalkPoses[i] = MakePose("test back walk " + i);
+            }
+
+            GameObject go = New("rig vertical visual", false);
             go.transform.position = new Vector2(Far, Far);
 
-            feetBody = go.AddComponent<Rigidbody2D>();
-            feetBody.gravityScale = 0f;
-            feetBody.freezeRotation = true;
+            verticalBody = go.AddComponent<Rigidbody2D>();
+            verticalBody.gravityScale = 0f;
+            verticalBody.freezeRotation = true;
             go.AddComponent<CircleCollider2D>().radius = 0.25f;
 
-            feetPlayer = go.AddComponent<Player>();
-            Wire(feetPlayer, "director", director);
-            Wire(feetPlayer, "marks", marks);
+            verticalPlayer = go.AddComponent<Player>();
+            Wire(verticalPlayer, "director", director);
+            Wire(verticalPlayer, "marks", marks);
 
-            feetVisual = go.AddComponent<PlayerVisual>();
-            Wire(feetVisual, "frontSprite", frontPose);
-            Wire(feetVisual, "backSprite", backPose);
-            Wire(feetVisual, "sideSprite", sidePose);
-            Wire(feetVisual, "diagonalDownSprite", diagonalDownPose);
-            Wire(feetVisual, "diagonalUpSprite", diagonalUpPose);
-            Wire(feetVisual, "walkRightSprites", walkPoses);
-            Wire(feetVisual, "frontWalkBodySprite", frontBodyPose);
-            Wire(feetVisual, "backWalkBodySprite", backBodyPose);
-            Wire(feetVisual, "frontWalkFeetSprites", frontFeetPoses);
-            Wire(feetVisual, "backWalkFeetSprites", backFeetPoses);
+            verticalVisual = go.AddComponent<PlayerVisual>();
+            Wire(verticalVisual, "frontSprite", frontPose);
+            Wire(verticalVisual, "backSprite", backPose);
+            Wire(verticalVisual, "sideSprite", sidePose);
+            Wire(verticalVisual, "diagonalDownSprite", diagonalDownPose);
+            Wire(verticalVisual, "diagonalUpSprite", diagonalUpPose);
+            Wire(verticalVisual, "walkRightSprites", walkPoses);
+            if (wireCycles)
+            {
+                Wire(verticalVisual, "frontWalkSprites", frontWalkPoses);
+                Wire(verticalVisual, "backWalkSprites", backWalkPoses);
+            }
 
             GameObject child = new GameObject("Visuals");
             child.transform.SetParent(go.transform, false);
-            feetSprite = child.AddComponent<SpriteRenderer>();
-
-            if (createFootChildren)
-            {
-                var left = new GameObject("Foot Left");
-                left.transform.SetParent(child.transform, false);
-                footLeft = left.AddComponent<SpriteRenderer>();
-
-                var right = new GameObject("Foot Right");
-                right.transform.SetParent(child.transform, false);
-                footRight = right.AddComponent<SpriteRenderer>();
-            }
+            verticalSprite = child.AddComponent<SpriteRenderer>();
 
             go.SetActive(true);
-            feetPlayer.enabled = false;
+            verticalPlayer.enabled = false;
         }
 
-        static float FootAnchorY(Sprite foot)
+        void WalkVertical(Vector2 direction)
         {
-            return (foot.pivot.y / foot.rect.height - 0.5f) * foot.rect.height / foot.pixelsPerUnit;
-        }
-
-        void WalkFeet(Vector2 direction)
-        {
-            feetBody.linearVelocity = direction * Walk;
+            verticalBody.linearVelocity = direction * Walk;
         }
 
         void WalkIn(Vector2 direction)
@@ -235,6 +206,11 @@ namespace EchoMaze.Tests.PlayMode
         void HoldShift(bool held)
         {
             Wire(subject, "<IsQuiet>k__BackingField", held);
+        }
+
+        void HoldVerticalShift(bool held)
+        {
+            Wire(verticalPlayer, "<IsQuiet>k__BackingField", held);
         }
 
         [UnityTest]
@@ -360,144 +336,116 @@ namespace EchoMaze.Tests.PlayMode
         }
 
         /// <summary>
-        /// The up/down art is a body and two feet rather than a frame sheet, so the contract for this rig
-        /// is different: the body renderer loses its baked feet while walking and the two child layers
-        /// take over. The child list is left out of the main fixture on purpose; every case above is the
-        /// proof that its absence still draws the still.
+        /// The front and back cycles are six-frame loops like the side one, but they cover a full stride:
+        /// three frames on each footstep, alternating halves when the footstep clock wraps. These cases
+        /// pin the half mapping and the mirrored-contact rule, which is the part of the wiring that would
+        /// silently replay the same leg twice if the parity were dropped.
         /// </summary>
         [UnityTest]
-        public IEnumerator WalkingDownscreen_WithTheFeetRig_StepsTheSeparateFeet()
+        public IEnumerator WalkingDownscreen_WithTheWalkCycle_PlaysTheFrontFramesUnflipped()
         {
-            BuildFeetRig();
-            WalkFeet(Vector2.down);
-            WireStepClock(feetPlayer, Stride * 0.5f);
+            BuildVerticalWalkRig();
+            WalkVertical(Vector2.down);
+            WireStepClock(verticalPlayer, Stride * 0.5f);
             yield return null;
 
-            Assert.AreEqual(PlayerPose.Front, feetVisual.CurrentPose);
-            Assert.AreEqual(frontBodyPose, feetSprite.sprite,
-                "the still's own feet are cut out, so walking swaps in the body layer");
-            Assert.IsTrue(footLeft.enabled, "the foot layers are only alive for the walk");
-            Assert.IsTrue(footRight.enabled);
-            Assert.AreEqual(frontFeetPoses[0], footLeft.sprite);
-            Assert.AreEqual(frontFeetPoses[1], footRight.sprite);
-            Assert.Greater(feetVisual.Phase, 0.3f, "the test is looking at the middle of a stride");
-
-            float anchor = FootAnchorY(frontFeetPoses[0]);
-            Assert.Less(footLeft.transform.localPosition.y, anchor - 0.0001f,
-                "the front foot that is stepping comes toward the camera, i.e. down the screen");
-            Assert.Greater(footLeft.transform.localScale.x, 1.0001f, "and grows as it comes closer");
-            Assert.AreEqual(1f, footRight.transform.localScale.x, 0.0001f,
-                "the planted foot stays exactly where the still drew it");
+            Assert.AreEqual(PlayerPose.Front, verticalVisual.CurrentPose);
+            int expected = PlayerFacing.WalkFrameIndex(verticalVisual.Phase, frontWalkPoses.Length / 2);
+            Assert.AreEqual(frontWalkPoses[expected], verticalSprite.sprite,
+                "midway through the first footstep is the pass frame of the first half");
+            Assert.IsFalse(verticalSprite.flipX,
+                "the front frames are authored facing the camera and never mirror");
         }
 
         [UnityTest]
-        public IEnumerator WalkingUpscreen_WithTheFeetRig_MovesTheFarFootBackAndFadesIt()
+        public IEnumerator WalkingUpscreen_WithTheWalkCycle_PlaysTheBackFramesUnflipped()
         {
-            BuildFeetRig();
-            WalkFeet(Vector2.up);
-            WireStepClock(feetPlayer, Stride * 0.5f);
+            BuildVerticalWalkRig();
+            WalkVertical(Vector2.up);
+            WireStepClock(verticalPlayer, Stride * 0.5f);
             yield return null;
 
-            Assert.AreEqual(PlayerPose.Back, feetVisual.CurrentPose);
-            Assert.AreEqual(backBodyPose, feetSprite.sprite);
-
-            float anchor = FootAnchorY(backFeetPoses[0]);
-            Assert.Greater(footLeft.transform.localPosition.y, anchor + 0.0001f,
-                "the back view walks away, so the stepping foot goes up the screen");
-            Assert.Less(footLeft.transform.localScale.x, 0.9999f, "and shrinks with distance");
-            Assert.Less(footLeft.color.a, 0.999f,
-                "the far foot fades behind the body instead of reading as a second planted foot");
+            Assert.AreEqual(PlayerPose.Back, verticalVisual.CurrentPose);
+            int expected = PlayerFacing.WalkFrameIndex(verticalVisual.Phase, backWalkPoses.Length / 2);
+            Assert.AreEqual(backWalkPoses[expected], verticalSprite.sprite,
+                "midway through the first footstep is the pass frame of the first half");
+            Assert.IsFalse(verticalSprite.flipX,
+                "the back frames are authored facing away and never mirror");
         }
 
         [UnityTest]
-        public IEnumerator TheTwoFeet_AlternateWhenTheStepClockWraps()
+        public IEnumerator TheTwoVerticalHalves_AlternateWhenTheStepClockWraps()
         {
-            BuildFeetRig();
-            WalkFeet(Vector2.down);
+            BuildVerticalWalkRig();
+            WalkVertical(Vector2.down);
 
-            WireStepClock(feetPlayer, Stride * 0.5f);
+            WireStepClock(verticalPlayer, Stride * 0.98f);
             yield return null;
-            float anchor = FootAnchorY(frontFeetPoses[0]);
-            Assert.Less(footLeft.transform.localPosition.y, anchor - 0.0001f, "the first stride lifts the left");
+            Assert.AreEqual(frontWalkPoses[0], verticalSprite.sprite,
+                "the first footstep starts on its contact frame");
 
-            // Drive the clock to the end of that stride and then just past the landing. A real wrap is a
-            // fall from near 1 to near 0; the visual swaps feet on exactly that fall, not on a timer.
-            WireStepClock(feetPlayer, Stride * 0.02f);
+            WireStepClock(verticalPlayer, Stride * 0.5f);
             yield return null;
-            WireStepClock(feetPlayer, Stride * 0.5f);
-            yield return null;
+            Assert.AreEqual(frontWalkPoses[1], verticalSprite.sprite);
 
-            Assert.AreEqual(1f, footLeft.transform.localScale.x, 0.0001f,
-                "the foot that just landed is planted for the next stride");
-            Assert.Greater(footRight.transform.localScale.x, 1.0001f,
-                "and the other foot is the one swinging now");
+            // Near the end of the first stride, then the next footstep lands: phase wraps from near 1 to
+            // near 0, which is the exact instant the other hip takes its contact frame.
+            WireStepClock(verticalPlayer, Stride * 0.01f);
+            yield return null;
+            WireStepClock(verticalPlayer, Stride);
+            yield return null;
+            Assert.AreEqual(frontWalkPoses[3], verticalSprite.sprite,
+                "the second footstep lands on frame 3, the opposite contact, not frame 0 again");
+
+            WireStepClock(verticalPlayer, Stride * 0.5f);
+            yield return null;
+            Assert.AreEqual(frontWalkPoses[4], verticalSprite.sprite,
+                "and its pass frame is frame 4");
         }
 
         [UnityTest]
-        public IEnumerator HoldingShift_WithTheFeetRig_ReturnsToTheStillAndHidesTheFeet()
+        public IEnumerator HoldingShift_WithTheWalkCycle_ReturnsToTheStillFront()
         {
-            BuildFeetRig();
-            WalkFeet(Vector2.down);
-            WireStepClock(feetPlayer, Stride * 0.5f);
+            BuildVerticalWalkRig();
+            WalkVertical(Vector2.down);
+            WireStepClock(verticalPlayer, Stride * 0.5f);
             yield return null;
-            Assert.IsTrue(footLeft.enabled);
+            CollectionAssert.Contains(frontWalkPoses, verticalSprite.sprite);
 
-            Wire(feetPlayer, "<IsQuiet>k__BackingField", true);
+            HoldVerticalShift(true);
             yield return null;
 
-            Assert.AreEqual(frontPose, feetSprite.sprite,
-                "a silent step is the still, feet and all: the whole point is not to give the stride away");
-            Assert.IsFalse(footLeft.enabled);
-            Assert.IsFalse(footRight.enabled);
+            Assert.AreEqual(frontPose, verticalSprite.sprite,
+                "a silent step is the still: the whole point is not to give the stride away");
         }
 
         [UnityTest]
         public IEnumerator Stopping_AfterTheVerticalWalk_ReturnsToTheStillFront()
         {
-            BuildFeetRig();
-            WalkFeet(Vector2.down);
-            WireStepClock(feetPlayer, Stride * 0.5f);
+            BuildVerticalWalkRig();
+            WalkVertical(Vector2.down);
+            WireStepClock(verticalPlayer, Stride * 0.5f);
             yield return null;
-            Assert.IsTrue(footLeft.enabled);
+            CollectionAssert.Contains(frontWalkPoses, verticalSprite.sprite);
 
-            feetBody.linearVelocity = Vector2.zero;
+            verticalBody.linearVelocity = Vector2.zero;
             yield return null;
 
-            Assert.AreEqual(frontPose, feetSprite.sprite,
-                "the still is the whole character; a body layer without its feet would be two holes");
-            Assert.IsFalse(footLeft.enabled);
-            Assert.IsFalse(footRight.enabled);
+            Assert.AreEqual(frontPose, verticalSprite.sprite,
+                "the still is the resting character; a stride frame held while stopped is a frozen walk");
         }
 
         [UnityTest]
-        public IEnumerator WalkingADiagonal_WithTheFeetRig_LeavesTheStillInPlace()
+        public IEnumerator WalkingADiagonal_WithTheWalkCycle_LeavesTheStillInPlace()
         {
-            BuildFeetRig();
-            WalkFeet(new Vector2(1f, -1f).normalized);
+            BuildVerticalWalkRig();
+            WalkVertical(new Vector2(1f, -1f).normalized);
             yield return null;
 
-            Assert.AreEqual(PlayerPose.DiagonalDownRight, feetVisual.CurrentPose);
-            Assert.AreEqual(diagonalDownPose, feetSprite.sprite,
-                "the two feet are cut from the front view; reusing them on a 3/4 turn would snap the " +
+            Assert.AreEqual(PlayerPose.DiagonalDownRight, verticalVisual.CurrentPose);
+            Assert.AreEqual(diagonalDownPose, verticalSprite.sprite,
+                "the front frames are a straight-on view; reusing them on a 3/4 turn would snap the " +
                 "character round whenever the movement crossed a sector boundary");
-            Assert.IsFalse(footLeft.enabled);
-            Assert.IsFalse(footRight.enabled);
-        }
-
-        /// <summary>
-        /// The optional half of this rig, like the side cycle's empty list: the generated sprites may be
-        /// wired while the two children are missing, and that has to cost the step rather than the body.
-        /// </summary>
-        [UnityTest]
-        public IEnumerator FeetArtWithoutTheFootChildren_KeepsTheStillFront()
-        {
-            BuildFeetRig(false);
-            WalkFeet(Vector2.down);
-            yield return null;
-
-            Assert.AreEqual(PlayerPose.Front, feetVisual.CurrentPose);
-            Assert.AreEqual(frontPose, feetSprite.sprite,
-                "no children is no rig, and the still is still a complete character");
         }
 
         /// <summary>
